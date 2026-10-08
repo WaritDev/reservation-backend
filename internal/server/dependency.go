@@ -44,6 +44,7 @@ func BuildDependencies(cfg *config.Config, startTime time.Time) *Dependencies {
 
 	// 4. Handlers
 	handlers := &route.Handlers{
+		Config:   cfg,
 		Health:   healthcheck.NewHandler(hUseCase),
 		Customer: customer.NewHandler(),
 		Staff:    staff.NewHandler(),

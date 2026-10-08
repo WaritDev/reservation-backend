@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"reservation-backend/internal/api/http/middleware"
+	"reservation-backend/internal/config"
 	"reservation-backend/internal/stub"
 	"reservation-backend/internal/util/httpresponse"
 
@@ -54,6 +55,7 @@ type AdminHandler interface {
 
 // Handlers bundles the interface contracts required by the HTTP routing layer
 type Handlers struct {
+	Config   *config.Config
 	Health   HealthHandler
 	Customer CustomerHandler
 	Staff    StaffHandler
@@ -68,7 +70,7 @@ func SetupRoutes(app *fiber.App, h *Handlers) {
 	app.Use(middleware.RejectShopID())
 
 	// 2. System Endpoints & Documentation
-	registerSystemRoutes(app, h.Health)
+	registerSystemRoutes(app, h)
 
 	// 3. API v1 Routes
 	registerAPIV1(app, h)
@@ -77,7 +79,7 @@ func SetupRoutes(app *fiber.App, h *Handlers) {
 	app.Use(methodNotAllowedOrNotFound(app))
 }
 
-func registerSystemRoutes(app *fiber.App, health HealthHandler) {
+func registerSystemRoutes(app *fiber.App, h *Handlers) {
 	app.Get("/", func(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
 			"service": "Room Reservation Backend Engine",
@@ -99,12 +101,21 @@ func registerSystemRoutes(app *fiber.App, health HealthHandler) {
 	app.Get("/swagger", func(c *fiber.Ctx) error {
 		return c.Redirect("/swagger/index.html", fiber.StatusMovedPermanently)
 	})
-	app.Get("/swagger/*", swagger.HandlerDefault)
+
+	swaggerCfg := swagger.Config{
+		URL: "/docs/swagger.json",
+	}
+	if h != nil && h.Config != nil && h.Config.Docs.Giscus.Enabled {
+		swaggerCfg.CustomScript = buildGiscusScript(h.Config.Docs.Giscus)
+		swaggerCfg.CustomStyle = buildGiscusStyle()
+	}
+
+	app.Get("/swagger/*", swagger.New(swaggerCfg))
 
 	// Health Check
-	if health != nil {
-		app.Get("/health", health.Check)
-		app.Get("/healthz", health.Check)
+	if h != nil && h.Health != nil {
+		app.Get("/health", h.Health.Check)
+		app.Get("/healthz", h.Health.Check)
 	}
 }
 

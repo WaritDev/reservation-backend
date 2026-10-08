@@ -1,6 +1,7 @@
 package test
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,6 +40,7 @@ func TestSwaggerUI_Endpoints(t *testing.T) {
 	assert.Equal(t, "/swagger/index.html", respRedirect.Header.Get("Location"))
 
 	// 2. /swagger/index.html serves Swagger UI
+	cfg.Docs.Giscus.Enabled = true
 	reqUI := httptest.NewRequest(http.MethodGet, "/swagger/index.html", nil)
 	respUI, err := app.Test(reqUI, -1)
 	require.NoError(t, err)
@@ -55,4 +57,26 @@ func TestSwaggerUI_Endpoints(t *testing.T) {
 	respYAML, err := app.Test(reqYAML, -1)
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, respYAML.StatusCode)
+}
+
+func TestSwaggerUI_GiscusEmbedded(t *testing.T) {
+	cfg, err := config.LoadConfig()
+	require.NoError(t, err)
+	cfg.Docs.Giscus.Enabled = true
+
+	deps := server.BuildDependencies(cfg, time.Now())
+	srv := server.NewServer(deps)
+
+	req := httptest.NewRequest(http.MethodGet, "/swagger/index.html", nil)
+	resp, err := srv.App.Test(req, -1)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	bodyStr := string(bodyBytes)
+	assert.Contains(t, bodyStr, "giscus.app/client.js")
+	assert.Contains(t, bodyStr, "giscus-discussions-wrapper")
 }

@@ -1,0 +1,158 @@
+package route
+
+import (
+	"fmt"
+	"html/template"
+
+	"reservation-backend/internal/config"
+)
+
+func buildGiscusStyle() template.CSS {
+	return template.CSS(`
+#giscus-discussions-wrapper {
+	max-width: 1460px;
+	margin: 40px auto 80px auto;
+	padding: 32px;
+	background: #ffffff;
+	border: 1px solid #e1e4e8;
+	border-radius: 12px;
+	box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+.giscus-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	border-bottom: 1px solid #eaecef;
+	padding-bottom: 16px;
+	margin-bottom: 24px;
+}
+.giscus-title {
+	font-size: 20px;
+	font-weight: 600;
+	color: #24292e;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+}
+.giscus-badge {
+	font-size: 12px;
+	font-weight: 500;
+	background-color: #f1f8ff;
+	color: #0366d6;
+	border: 1px solid #c8e1ff;
+	padding: 4px 10px;
+	border-radius: 20px;
+}
+.giscus-desc {
+	margin: 8px 0 0 0;
+	color: #586069;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.giscus-guide {
+	background-color: #f6f8fa;
+	border: 1px solid #d0d7de;
+	border-radius: 8px;
+	padding: 16px 20px;
+	margin-bottom: 20px;
+	font-size: 13px;
+	color: #24292e;
+}
+.giscus-guide summary {
+	font-weight: 600;
+	cursor: pointer;
+	color: #0969da;
+}
+.giscus-guide code {
+	background-color: #eaecef;
+	padding: 2px 6px;
+	border-radius: 4px;
+	font-family: monospace;
+}
+`)
+}
+
+func buildGiscusScript(giscus config.GiscusConfig) template.JS {
+	repo := giscus.Repo
+	if repo == "" {
+		repo = "WaritDev/reservation-backend"
+	}
+	repoID := giscus.RepoID
+	category := giscus.Category
+	if category == "" {
+		category = "General"
+	}
+	categoryID := giscus.CategoryID
+	mapping := giscus.Mapping
+	if mapping == "" {
+		mapping = "pathname"
+	}
+	theme := giscus.Theme
+	if theme == "" {
+		theme = "light"
+	}
+	lang := giscus.Lang
+	if lang == "" {
+		lang = "th"
+	}
+
+	var guideHTML string
+	if repoID == "" || categoryID == "" {
+		guideHTML = `<details class="giscus-guide" open>` +
+			`<summary>💡 คำแนะนำ: วิธีเปิดใช้งาน GitHub Discussions & เชื่อมต่อ Giscus สำหรับ Repo นี้</summary>` +
+			`<div style="margin-top:10px; line-height: 1.7;">` +
+			`1. เปิดใช้งาน <strong>Discussions</strong>: <a href="https://github.com/` + repo + `/settings" target="_blank" style="color:#0969da; text-decoration: underline;">GitHub Repo Settings &rarr; Features &rarr; ติ๊ก Discussions</a><br>` +
+			`2. ติดตั้ง <strong>Giscus GitHub App</strong>: <a href="https://github.com/apps/giscus" target="_blank" style="color:#0969da; text-decoration: underline;">https://github.com/apps/giscus</a> (เลือก Repository: <code>` + repo + `</code>)<br>` +
+			`3. เข้าสู่เว็บไซต์ <a href="https://giscus.app" target="_blank" style="color:#0969da; text-decoration: underline;">https://giscus.app</a> ระบุ Repository แล้วคัดลอก <code>data-repo-id</code> และ <code>data-category-id</code> มาใส่ใน <code>env.yaml</code> (หรือ Env: <code>GISCUS_REPO_ID</code> / <code>GISCUS_CATEGORY_ID</code>)` +
+			`</div>` +
+			`</details>`
+	}
+
+	js := fmt.Sprintf(`
+window.addEventListener('load', function() {
+    var checkExist = setInterval(function() {
+        var swaggerContainer = document.getElementById('swagger-ui');
+        if (!swaggerContainer) return;
+        clearInterval(checkExist);
+
+        var wrapper = document.createElement('div');
+        wrapper.id = 'giscus-discussions-wrapper';
+        wrapper.innerHTML = [
+            '<div class="giscus-header">',
+            '    <div>',
+            '        <h3 class="giscus-title">💬 API Documentation Feedback & Discussions</h3>',
+            '        <p class="giscus-desc">Frontend & Backend Collaboration: มีคำถาม สงสัย หรือพบปัญหาใน API สามารถพิมพ์คอมเมนต์ไว้ด้านล่างนี้ได้เลย ข้อความจะซิงค์กับ <strong>GitHub Discussions</strong> ของ Repo โดยตรง</p>',
+            '    </div>',
+            '    <span class="giscus-badge">GitHub Discussions</span>',
+            '</div>',
+            %q,
+            '<div class="giscus"></div>'
+        ].join('');
+
+        swaggerContainer.appendChild(wrapper);
+
+        var script = document.createElement('script');
+        script.src = 'https://giscus.app/client.js';
+        script.setAttribute('data-repo', %q);
+        script.setAttribute('data-repo-id', %q);
+        script.setAttribute('data-category', %q);
+        script.setAttribute('data-category-id', %q);
+        script.setAttribute('data-mapping', %q);
+        script.setAttribute('data-strict', '0');
+        script.setAttribute('data-reactions-enabled', '1');
+        script.setAttribute('data-emit-metadata', '0');
+        script.setAttribute('data-input-position', 'top');
+        script.setAttribute('data-theme', %q);
+        script.setAttribute('data-lang', %q);
+        script.setAttribute('crossorigin', 'anonymous');
+        script.async = true;
+
+        document.body.appendChild(script);
+    }, 200);
+});
+`, guideHTML, repo, repoID, category, categoryID, mapping, theme, lang)
+
+	return template.JS(js)
+}

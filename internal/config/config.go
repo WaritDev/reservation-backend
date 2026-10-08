@@ -25,9 +25,26 @@ type DatabaseConfig struct {
 	AutoMigrate bool   `yaml:"auto_migrate"`
 }
 
+type GiscusConfig struct {
+	Enabled          bool   `yaml:"enabled"`
+	Repo             string `yaml:"repo"`
+	RepoID           string `yaml:"repo_id"`
+	Category         string `yaml:"category"`
+	CategoryID       string `yaml:"category_id"`
+	Mapping          string `yaml:"mapping"`
+	ReactionsEnabled string `yaml:"reactions_enabled"`
+	Theme            string `yaml:"theme"`
+	Lang             string `yaml:"lang"`
+}
+
+type DocsConfig struct {
+	Giscus GiscusConfig `yaml:"giscus"`
+}
+
 type Config struct {
 	App      AppConfig      `yaml:"app"`
 	Database DatabaseConfig `yaml:"database"`
+	Docs     DocsConfig     `yaml:"docs"`
 }
 
 // LoadConfig loads configuration from env.yaml, .env, and environment variables
@@ -49,6 +66,19 @@ func LoadConfig() (*Config, error) {
 			DBName:      "reservation_db",
 			SSLMode:     "disable",
 			AutoMigrate: true,
+		},
+		Docs: DocsConfig{
+			Giscus: GiscusConfig{
+				Enabled:          true,
+				Repo:             "WaritDev/reservation-backend",
+				RepoID:           "",
+				Category:         "General",
+				CategoryID:       "",
+				Mapping:          "pathname",
+				ReactionsEnabled: "1",
+				Theme:            "light",
+				Lang:             "th",
+			},
 		},
 	}
 
@@ -108,6 +138,31 @@ func LoadConfig() (*Config, error) {
 	}
 	if v := os.Getenv("AUTO_MIGRATE"); v != "" {
 		cfg.Database.AutoMigrate = v == "true" || v == "1" || v == "yes"
+	}
+
+	if v := os.Getenv("GISCUS_ENABLED"); v != "" {
+		cfg.Docs.Giscus.Enabled = v == "true" || v == "1" || v == "yes"
+	}
+	if v := os.Getenv("GISCUS_REPO"); v != "" {
+		cfg.Docs.Giscus.Repo = v
+	}
+	if v := os.Getenv("GISCUS_REPO_ID"); v != "" {
+		cfg.Docs.Giscus.RepoID = v
+	}
+	if v := os.Getenv("GISCUS_CATEGORY"); v != "" {
+		cfg.Docs.Giscus.Category = v
+	}
+	if v := os.Getenv("GISCUS_CATEGORY_ID"); v != "" {
+		cfg.Docs.Giscus.CategoryID = v
+	}
+	if v := os.Getenv("GISCUS_MAPPING"); v != "" {
+		cfg.Docs.Giscus.Mapping = v
+	}
+	if v := os.Getenv("GISCUS_THEME"); v != "" {
+		cfg.Docs.Giscus.Theme = v
+	}
+	if v := os.Getenv("GISCUS_LANG"); v != "" {
+		cfg.Docs.Giscus.Lang = v
 	}
 
 	return cfg, nil
