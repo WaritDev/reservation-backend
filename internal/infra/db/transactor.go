@@ -25,7 +25,7 @@ func NewTransactor(db *sql.DB) *SQLTransactor {
 // SetTenantContext sets app.current_shop_id in the current session/transaction
 // Enforces PostgreSQL Row Level Security (RLS) tenant isolation per NFR-02, NFR-03
 func SetTenantContext(ctx context.Context, tx *sql.Tx, shopID string) error {
-	_, err := tx.ExecContext(ctx, "SET LOCAL app.current_shop_id = $1;", shopID)
+	_, err := tx.ExecContext(ctx, "SELECT set_config('app.current_shop_id', $1, true);", shopID)
 	if err != nil {
 		return fmt.Errorf("failed to set tenant context: %w", err)
 	}
