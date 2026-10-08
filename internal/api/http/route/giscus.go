@@ -117,11 +117,11 @@ func buildGiscusScript(giscus config.GiscusConfig) template.JS {
 	var guideHTML string
 	if repoID == "" || categoryID == "" {
 		guideHTML = `<details class="giscus-guide" open>` +
-			`<summary>💡 คำแนะนำ: วิธีเปิดใช้งาน GitHub Discussions & เชื่อมต่อ Giscus สำหรับ Repo นี้</summary>` +
+			`<summary>💡 Setup Guide: How to enable GitHub Discussions & configure Giscus for this repository</summary>` +
 			`<div style="margin-top:10px; line-height: 1.7;">` +
-			`1. เปิดใช้งาน <strong>Discussions</strong>: <a href="https://github.com/` + repo + `/settings" target="_blank" style="color:#0969da; text-decoration: underline;">GitHub Repo Settings &rarr; Features &rarr; ติ๊ก Discussions</a><br>` +
-			`2. ติดตั้ง <strong>Giscus GitHub App</strong>: <a href="https://github.com/apps/giscus" target="_blank" style="color:#0969da; text-decoration: underline;">https://github.com/apps/giscus</a> (เลือก Repository: <code>` + repo + `</code>)<br>` +
-			`3. เข้าสู่เว็บไซต์ <a href="https://giscus.app" target="_blank" style="color:#0969da; text-decoration: underline;">https://giscus.app</a> ระบุ Repository แล้วคัดลอก <code>data-repo-id</code> และ <code>data-category-id</code> มาใส่ใน <code>env.yaml</code> (หรือ Env: <code>GISCUS_REPO_ID</code> / <code>GISCUS_CATEGORY_ID</code>)` +
+			`1. Enable <strong>Discussions</strong>: <a href="https://github.com/` + repo + `/settings" target="_blank" style="color:#0969da; text-decoration: underline;">GitHub Repo Settings &rarr; Features &rarr; Enable Discussions</a><br>` +
+			`2. Install the <strong>Giscus GitHub App</strong>: <a href="https://github.com/apps/giscus" target="_blank" style="color:#0969da; text-decoration: underline;">https://github.com/apps/giscus</a> (Select Repository: <code>` + repo + `</code>)<br>` +
+			`3. Visit <a href="https://giscus.app" target="_blank" style="color:#0969da; text-decoration: underline;">https://giscus.app</a>, enter your repository name, and copy <code>data-repo-id</code> and <code>data-category-id</code> into <code>env.yaml</code> (or env vars: <code>GISCUS_REPO_ID</code> / <code>GISCUS_CATEGORY_ID</code>)` +
 			`</div>` +
 			`</details>`
 	}
@@ -139,7 +139,7 @@ window.addEventListener('load', function() {
             '<div class="giscus-header">',
             '    <div>',
             '        <h3 class="giscus-title">💬 API Documentation Feedback & Discussions</h3>',
-            '        <p class="giscus-desc">Frontend & Backend Collaboration: มีคำถาม สงสัย หรือพบปัญหาใน API สามารถพิมพ์คอมเมนต์ไว้ด้านล่างนี้ได้เลย ข้อความจะซิงค์กับ <strong>GitHub Discussions</strong> ของ Repo โดยตรง</p>',
+            '        <p class="giscus-desc">Frontend & Developer Collaboration: Have questions, suggestions, or spotted an issue with an endpoint? Leave a comment below. All discussions sync directly with <strong>GitHub Discussions</strong> for this repository.</p>',
             '    </div>',
             '    <span class="giscus-badge">GitHub Discussions</span>',
             '</div>',
