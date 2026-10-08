@@ -40,4 +40,8 @@ migrate-status:
 	go run main.go migrate status
 
 new-migration:
-	@read -p "Enter migration name: " name; go run main.go new-migration $$name
+	@if [ -n "$(name)" ]; then \
+		go run main.go new-migration $(name); \
+	else \
+		read -p "Enter migration name: " n; go run main.go new-migration $$n; \
+	fi

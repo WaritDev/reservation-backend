@@ -45,20 +45,28 @@ func LoadConfig() (*Config, error) {
 			Host:        "localhost",
 			Port:        "5432",
 			User:        "postgres",
-			Password:    "postgrespassword",
+			Password:    "postgres",
 			DBName:      "reservation_db",
 			SSLMode:     "disable",
 			AutoMigrate: true,
 		},
 	}
 
-	// 2. Read env.yaml if present
-	if data, err := os.ReadFile("env.yaml"); err == nil {
-		_ = yaml.Unmarshal(data, cfg)
+	// 2. Read env.yaml if present (search current or parent directories)
+	for _, p := range []string{"env.yaml", "../env.yaml", "../../env.yaml"} {
+		if data, err := os.ReadFile(p); err == nil {
+			_ = yaml.Unmarshal(data, cfg)
+			break
+		}
 	}
 
-	// 3. Load .env if present
-	_ = godotenv.Load()
+	// 3. Load .env if present (search current or parent directories)
+	for _, p := range []string{".env", "../.env", "../../.env"} {
+		if _, err := os.Stat(p); err == nil {
+			_ = godotenv.Load(p)
+			break
+		}
+	}
 
 	// 4. Override with direct environment variables if set
 	if v := os.Getenv("APP_NAME"); v != "" {
