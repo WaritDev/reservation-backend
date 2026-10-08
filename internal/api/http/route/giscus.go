@@ -89,13 +89,29 @@ func buildGiscusScript(giscus config.GiscusConfig) template.JS {
 	if mapping == "" {
 		mapping = "pathname"
 	}
+	strict := giscus.Strict
+	if strict == "" {
+		strict = "0"
+	}
+	reactions := giscus.ReactionsEnabled
+	if reactions == "" {
+		reactions = "1"
+	}
+	emitMetadata := giscus.EmitMetadata
+	if emitMetadata == "" {
+		emitMetadata = "0"
+	}
+	inputPosition := giscus.InputPosition
+	if inputPosition == "" {
+		inputPosition = "bottom"
+	}
 	theme := giscus.Theme
 	if theme == "" {
-		theme = "light"
+		theme = "preferred_color_scheme"
 	}
 	lang := giscus.Lang
 	if lang == "" {
-		lang = "th"
+		lang = "en"
 	}
 
 	var guideHTML string
@@ -140,10 +156,10 @@ window.addEventListener('load', function() {
         script.setAttribute('data-category', %q);
         script.setAttribute('data-category-id', %q);
         script.setAttribute('data-mapping', %q);
-        script.setAttribute('data-strict', '0');
-        script.setAttribute('data-reactions-enabled', '1');
-        script.setAttribute('data-emit-metadata', '0');
-        script.setAttribute('data-input-position', 'top');
+        script.setAttribute('data-strict', %q);
+        script.setAttribute('data-reactions-enabled', %q);
+        script.setAttribute('data-emit-metadata', %q);
+        script.setAttribute('data-input-position', %q);
         script.setAttribute('data-theme', %q);
         script.setAttribute('data-lang', %q);
         script.setAttribute('crossorigin', 'anonymous');
@@ -152,7 +168,7 @@ window.addEventListener('load', function() {
         document.body.appendChild(script);
     }, 200);
 });
-`, guideHTML, repo, repoID, category, categoryID, mapping, theme, lang)
+`, guideHTML, repo, repoID, category, categoryID, mapping, strict, reactions, emitMetadata, inputPosition, theme, lang)
 
 	return template.JS(js)
 }

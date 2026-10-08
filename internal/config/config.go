@@ -32,7 +32,10 @@ type GiscusConfig struct {
 	Category         string `yaml:"category"`
 	CategoryID       string `yaml:"category_id"`
 	Mapping          string `yaml:"mapping"`
+	Strict           string `yaml:"strict"`
 	ReactionsEnabled string `yaml:"reactions_enabled"`
+	EmitMetadata     string `yaml:"emit_metadata"`
+	InputPosition    string `yaml:"input_position"`
 	Theme            string `yaml:"theme"`
 	Lang             string `yaml:"lang"`
 }
@@ -157,6 +160,18 @@ func LoadConfig() (*Config, error) {
 	}
 	if v := os.Getenv("GISCUS_MAPPING"); v != "" {
 		cfg.Docs.Giscus.Mapping = v
+	}
+	if v := os.Getenv("GISCUS_STRICT"); v != "" {
+		cfg.Docs.Giscus.Strict = v
+	}
+	if v := os.Getenv("GISCUS_REACTIONS_ENABLED"); v != "" {
+		cfg.Docs.Giscus.ReactionsEnabled = v
+	}
+	if v := os.Getenv("GISCUS_EMIT_METADATA"); v != "" {
+		cfg.Docs.Giscus.EmitMetadata = v
+	}
+	if v := os.Getenv("GISCUS_INPUT_POSITION"); v != "" {
+		cfg.Docs.Giscus.InputPosition = v
 	}
 	if v := os.Getenv("GISCUS_THEME"); v != "" {
 		cfg.Docs.Giscus.Theme = v
