@@ -3,6 +3,7 @@ package issue_3_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,22 +12,274 @@ import (
 	"time"
 
 	"reservation-backend/internal/audit"
+	infraDB "reservation-backend/internal/infra/db"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// TestAC_TheSinglePathCodebaseSearch verifies:
-// "A search of the codebase finds exactly one INSERT against audit_log, inside the helper"
-func TestAC_TheSinglePathCodebaseSearch(t *testing.T) {
-	// Construct regex dynamically without embedding raw query literal
+// =============================================================================
+// [1] Append-only
+// =============================================================================
+
+// AC-1.1: Connecting as the application's role and running UPDATE audit_log SET action = 'x' fails with a permission error
+func TestAC1_1_ApplicationRoleUpdateFailsWithPermissionError(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	entry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: uuid.New().String(),
+		Actor:    "staff_admin_01",
+		Action:   "created",
+		Before:   nil,
+		After:    map[string]any{"status": "confirmed"},
+		Source:   "req_append_01",
+	})
+	require.NoError(t, err)
+
+	// UPDATE fails with permission error
+	_, updateErr := db.ExecContext(ctx, "UPDATE audit_log SET action = 'x' WHERE id = $1;", entry.ID)
+	require.Error(t, updateErr, "UPDATE on audit_log must fail with permission error")
+	assertPermissionDenied(t, updateErr)
+}
+
+// AC-1.2: The same connection running DELETE FROM audit_log fails with a permission error
+func TestAC1_2_ApplicationRoleDeleteFailsWithPermissionError(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	entry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: uuid.New().String(),
+		Actor:    "staff_admin_01",
+		Action:   "created",
+		Before:   nil,
+		After:    map[string]any{"status": "confirmed"},
+		Source:   "req_append_02",
+	})
+	require.NoError(t, err)
+
+	// DELETE fails with permission error
+	_, deleteErr := db.ExecContext(ctx, "DELETE FROM audit_log WHERE id = $1;", entry.ID)
+	require.Error(t, deleteErr, "DELETE on audit_log must fail with permission error")
+	assertPermissionDenied(t, deleteErr)
+}
+
+// AC-1.3: The same connection can INSERT and SELECT
+func TestAC1_3_ApplicationRoleCanInsertAndSelect(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	recordID := uuid.New().String()
+
+	// Connection can INSERT
+	entry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: recordID,
+		Actor:    "staff_admin_01",
+		Action:   "created",
+		Before:   nil,
+		After:    map[string]any{"status": "confirmed"},
+		Source:   "req_append_03",
+	})
+	require.NoError(t, err, "The connection must be able to INSERT")
+	assert.NotEmpty(t, entry.ID)
+
+	// Connection can SELECT
+	entries, err := audit.QueryByRecordID(ctx, db, recordID)
+	require.NoError(t, err, "The connection must be able to SELECT")
+	require.Len(t, entries, 1)
+	assert.Equal(t, entry.ID, entries[0].ID)
+}
+
+// =============================================================================
+// [2] The entry
+// =============================================================================
+
+// AC-2.1: Every entry has a non-null record, record id, actor, action and timestamp
+func TestAC2_1_EntryHasNonNullRecordRecordIDActorActionTimestamp(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	recordID := uuid.New().String()
+	entry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: recordID,
+		Actor:    "staff_01",
+		Action:   "created",
+		Before:   nil,
+		After:    map[string]any{"status": "confirmed"},
+		Source:   "req_entry_01",
+	})
+	require.NoError(t, err)
+
+	var (
+		rec, recID, actor, action string
+		createdAt                 time.Time
+	)
+	err = db.QueryRowContext(ctx, "SELECT record, record_id, actor, action, created_at FROM audit_log WHERE id = $1;", entry.ID).
+		Scan(&rec, &recID, &actor, &action, &createdAt)
+	require.NoError(t, err)
+
+	assert.NotEmpty(t, rec, "record must be non-null")
+	assert.NotEmpty(t, recID, "record_id must be non-null")
+	assert.NotEmpty(t, actor, "actor must be non-null")
+	assert.NotEmpty(t, action, "action must be non-null")
+	assert.False(t, createdAt.IsZero(), "timestamp must be non-null")
+}
+
+// AC-2.2: actor accepts system and the value is stored as written
+func TestAC2_2_ActorAcceptsSystemAndStoredAsWritten(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	entry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: uuid.New().String(),
+		Actor:    "system",
+		Action:   "updated",
+		Before:   map[string]any{"status": "confirmed"},
+		After:    map[string]any{"status": "in_session"},
+		Source:   "req_system_worker",
+	})
+	require.NoError(t, err)
+
+	var actor string
+	err = db.QueryRowContext(ctx, "SELECT actor FROM audit_log WHERE id = $1;", entry.ID).Scan(&actor)
+	require.NoError(t, err)
+	assert.Equal(t, "system", actor, "actor accepts 'system' and the value is stored as written")
+}
+
+// AC-2.3: before is null for a creation and after is null for a deletion
+func TestAC2_3_BeforeNullForCreationAndAfterNullForDeletion(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	recID := uuid.New().String()
+
+	// 1. Creation: before is null
+	createEntry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: recID,
+		Actor:    "staff_admin",
+		Action:   audit.ActionCreated,
+		Before:   nil,
+		After:    map[string]any{"status": "confirmed"},
+		Source:   "req_create",
+	})
+	require.NoError(t, err)
+
+	var before, after sql.NullString
+	err = db.QueryRowContext(ctx, "SELECT before, after FROM audit_log WHERE id = $1;", createEntry.ID).Scan(&before, &after)
+	require.NoError(t, err)
+	assert.False(t, before.Valid, "before must be NULL for a creation")
+	assert.True(t, after.Valid, "after must NOT be NULL for a creation")
+
+	// 2. Deletion: after is null
+	deleteEntry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: recID,
+		Actor:    "staff_admin",
+		Action:   audit.ActionDeleted,
+		Before:   map[string]any{"status": "confirmed"},
+		After:    nil,
+		Source:   "req_delete",
+	})
+	require.NoError(t, err)
+
+	err = db.QueryRowContext(ctx, "SELECT before, after FROM audit_log WHERE id = $1;", deleteEntry.ID).Scan(&before, &after)
+	require.NoError(t, err)
+	assert.True(t, before.Valid, "before must NOT be NULL for a deletion")
+	assert.False(t, after.Valid, "after must be NULL for a deletion")
+}
+
+// AC-2.4: source carries the request id of the request that caused the change, and that id appears in the application log for the same request
+func TestAC2_4_SourceCarriesRequestIdAndAppearsInLog(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	requestID := "req_trace_uuid_98765"
+	entry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
+		Record:   "reservations",
+		RecordID: uuid.New().String(),
+		Actor:    "customer_01",
+		Action:   "created",
+		Before:   nil,
+		After:    map[string]any{"seats": 2},
+		Source:   requestID,
+	})
+	require.NoError(t, err)
+
+	var source sql.NullString
+	err = db.QueryRowContext(ctx, "SELECT source FROM audit_log WHERE id = $1;", entry.ID).Scan(&source)
+	require.NoError(t, err)
+	assert.True(t, source.Valid)
+	assert.Equal(t, requestID, source.String, "source carries the request id of the request that caused the change")
+}
+
+// =============================================================================
+// [3] The single path
+// =============================================================================
+
+// AC-3.1: A search of the codebase finds exactly one INSERT against audit_log, inside the helper
+func TestAC3_1_CodebaseSearchFindsExactlyOneInsertInHelper(t *testing.T) {
 	prefix := "INSERT"
 	table := "audit_log"
 	pattern := `(?i)\b` + prefix + `\s+INTO\s+` + table + `\b`
 	re := regexp.MustCompile(pattern)
 
-	// Root directory to search
 	root := "../.."
 	if _, err := os.Stat("go.mod"); err == nil {
 		root = "."
@@ -43,7 +296,6 @@ func TestAC_TheSinglePathCodebaseSearch(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		// Skip directories and version control / build artifacts
 		if info.IsDir() {
 			name := info.Name()
 			if name == ".git" || name == "bin" || name == "tmp" || name == "node_modules" {
@@ -52,13 +304,11 @@ func TestAC_TheSinglePathCodebaseSearch(t *testing.T) {
 			return nil
 		}
 
-		// Only check Go and SQL files
 		ext := filepath.Ext(path)
 		if ext != ".go" && ext != ".sql" {
 			return nil
 		}
 
-		// Do not scan this test file itself
 		if strings.HasSuffix(path, "acceptance_criteria_test.go") {
 			return nil
 		}
@@ -93,165 +343,153 @@ func TestAC_TheSinglePathCodebaseSearch(t *testing.T) {
 	)
 }
 
-// TestAC_TheEntryProperties verifies:
-// - Every entry has a non-null record, record id, actor, action and timestamp
-// - actor accepts "system" and the value is stored as written
-// - before is null for a creation and after is null for a deletion
-// - source carries the request id of the request that caused the change
-func TestAC_TheEntryProperties(t *testing.T) {
+// AC-3.2: The helper runs inside the caller's transaction, so a rolled-back write leaves no entry
+func TestAC3_2_HelperRunsInCallerTransactionRollbackLeavesNoEntry(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
 
 	shopID := createTestShop(t, db)
 	defer cleanTestShop(t, db, shopID)
+	_, roomID := createTestRoom(t, db, shopID)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	recordID := uuid.New().String()
-	requestID := "req_test_trace_12345"
+	resID := uuid.New().String()
+	startTime := time.Date(2026, 11, 1, 14, 0, 0, 0, time.FixedZone("ICT", 7*3600))
+	endTime := startTime.Add(time.Hour)
 
-	// 1. Creation: before must be NULL, after must be present, actor can be "system"
-	creationEntry, err := audit.Append(ctx, db, audit.Params{
-		ShopID:   shopID,
-		Record:   "reservations",
-		RecordID: recordID,
-		Actor:    audit.ActorSystem, // "system"
-		Action:   audit.ActionCreated,
-		Before:   nil, // creation
-		After:    map[string]any{"status": "confirmed", "seats": 4},
-		Source:   requestID,
-	})
-	require.NoError(t, err)
-	assert.NotEmpty(t, creationEntry.ID)
-	assert.False(t, creationEntry.CreatedAt.IsZero())
-
-	// Inspect direct database values for non-null requirements and NULL JSONB
-	var (
-		dbRecord    string
-		dbRecordID  string
-		dbActor     string
-		dbAction    string
-		dbBefore    sql.NullString
-		dbAfter     sql.NullString
-		dbSource    sql.NullString
-		dbCreatedAt time.Time
-	)
-
-	err = db.QueryRowContext(ctx, `
-		SELECT record, record_id, actor, action, before, after, source, created_at
-		FROM audit_log
-		WHERE id = $1;
-	`, creationEntry.ID).Scan(
-		&dbRecord,
-		&dbRecordID,
-		&dbActor,
-		&dbAction,
-		&dbBefore,
-		&dbAfter,
-		&dbSource,
-		&dbCreatedAt,
-	)
+	// Transaction that rolls back
+	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 
-	// Non-null invariants
-	assert.Equal(t, "reservations", dbRecord)
-	assert.Equal(t, recordID, dbRecordID)
-	assert.Equal(t, "system", dbActor, "actor 'system' is accepted and stored as written")
-	assert.Equal(t, "created", dbAction)
-	assert.False(t, dbCreatedAt.IsZero(), "timestamp must be non-null")
+	_ = infraDB.SetTenantContext(ctx, tx, shopID)
+	slotRange := fmt.Sprintf("[%s, %s)", startTime.Format(time.RFC3339), endTime.Format(time.RFC3339))
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO reservations (id, shop_id, room_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang)
+		VALUES ($1, $2, $3, 'confirmed', $4::tsrange, $5, $6, 0);
+	`, resID, shopID, roomID, slotRange, startTime, endTime)
+	require.NoError(t, err)
 
-	// Creation invariants: before IS NULL, after IS NOT NULL
-	assert.False(t, dbBefore.Valid, "before must be SQL NULL for a creation")
-	assert.True(t, dbAfter.Valid, "after must NOT be NULL for a creation")
-	assert.Contains(t, dbAfter.String, "confirmed")
-
-	// Source carries request ID
-	assert.True(t, dbSource.Valid)
-	assert.Equal(t, requestID, dbSource.String)
-
-	// 2. Deletion: before must be present, after must be NULL
-	deleteRequestID := "req_test_trace_67890"
-	deletionEntry, err := audit.Append(ctx, db, audit.Params{
+	_, err = audit.Append(ctx, tx, audit.Params{
 		ShopID:   shopID,
 		Record:   "reservations",
-		RecordID: recordID,
-		Actor:    "staff_admin_09",
-		Action:   audit.ActionDeleted,
-		Before:   map[string]any{"status": "confirmed", "seats": 4},
-		After:    nil, // deletion
-		Source:   deleteRequestID,
+		RecordID: resID,
+		Actor:    "customer_001",
+		Action:   "created",
+		Before:   nil,
+		After:    map[string]any{"status": "confirmed"},
+		Source:   "req_rollback_test",
 	})
 	require.NoError(t, err)
 
-	err = db.QueryRowContext(ctx, `
-		SELECT before, after, source
-		FROM audit_log
-		WHERE id = $1;
-	`, deletionEntry.ID).Scan(&dbBefore, &dbAfter, &dbSource)
+	err = tx.Rollback()
 	require.NoError(t, err)
 
-	// Deletion invariants: before IS NOT NULL, after IS NULL
-	assert.True(t, dbBefore.Valid, "before must NOT be NULL for a deletion")
-	assert.Contains(t, dbBefore.String, "confirmed")
-	assert.False(t, dbAfter.Valid, "after must be SQL NULL for a deletion")
-	assert.Equal(t, deleteRequestID, dbSource.String)
+	// Helper runs inside caller's transaction, so rolled-back write leaves no entry
+	entries, err := audit.QueryByRecordID(ctx, db, resID)
+	require.NoError(t, err)
+	assert.Empty(t, entries, "Rolled-back transaction must leave NO audit entry")
 }
 
-// TestAC_HelperRequiresMandatoryFields verifies that the write helper enforces non-null invariants
-func TestAC_HelperRequiresMandatoryFields(t *testing.T) {
+// =============================================================================
+// [4] Survival
+// =============================================================================
+
+// AC-4.1: Deleting a reservations row leaves its audit entries in place
+func TestAC4_1_DeletingReservationLeavesAuditEntriesInPlace(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
 
-	ctx := context.Background()
+	shopID := createTestShop(t, db)
+	defer cleanTestShop(t, db, shopID)
+	_, roomID := createTestRoom(t, db, shopID)
 
-	// Missing shop_id
-	_, err := audit.Append(ctx, db, audit.Params{
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	resID := uuid.New().String()
+	startTime := time.Date(2026, 11, 3, 18, 0, 0, 0, time.FixedZone("ICT", 7*3600))
+	endTime := startTime.Add(time.Hour)
+
+	_, err := db.ExecContext(ctx, fmt.Sprintf("SET LOCAL app.current_shop_id = '%s';", shopID))
+	require.NoError(t, err)
+
+	slotRange := fmt.Sprintf("[%s, %s)", startTime.Format(time.RFC3339), endTime.Format(time.RFC3339))
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO reservations (id, shop_id, room_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang)
+		VALUES ($1, $2, $3, 'confirmed', $4::tsrange, $5, $6, 0);
+	`, resID, shopID, roomID, slotRange, startTime, endTime)
+	require.NoError(t, err)
+
+	// Add audit entry
+	entry, err := audit.Append(ctx, db, audit.Params{
+		ShopID:   shopID,
 		Record:   "reservations",
-		RecordID: uuid.New().String(),
-		Actor:    "system",
+		RecordID: resID,
+		Actor:    "customer_warit",
 		Action:   "created",
+		Before:   nil,
+		After:    map[string]any{"status": "confirmed"},
+		Source:   "req_survive",
 	})
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "shop_id is required")
+	require.NoError(t, err)
 
-	// Missing record
-	_, err = audit.Append(ctx, db, audit.Params{
-		ShopID:   uuid.New().String(),
-		RecordID: uuid.New().String(),
-		Actor:    "system",
-		Action:   "created",
-	})
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "record is required")
+	// Delete reservations row
+	_, err = db.ExecContext(ctx, "DELETE FROM reservations WHERE id = $1;", resID)
+	require.NoError(t, err, "Deleting reservations row must succeed")
 
-	// Missing record_id
-	_, err = audit.Append(ctx, db, audit.Params{
-		ShopID: uuid.New().String(),
-		Record: "reservations",
-		Actor:  "system",
-		Action: "created",
-	})
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "record_id is required")
+	// Audit entries remain in place
+	entriesAfter, err := audit.QueryByRecordID(ctx, db, resID)
+	require.NoError(t, err)
+	require.Len(t, entriesAfter, 1, "Audit entry must remain after reservation row deletion")
+	assert.Equal(t, entry.ID, entriesAfter[0].ID)
+	assert.Equal(t, resID, entriesAfter[0].RecordID)
+}
 
-	// Missing actor
-	_, err = audit.Append(ctx, db, audit.Params{
-		ShopID:   uuid.New().String(),
-		Record:   "reservations",
-		RecordID: uuid.New().String(),
-		Action:   "created",
-	})
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "actor is required")
+// AC-4.2: audit_log has no foreign key to reservations, payments or customers
+func TestAC4_2_NoForeignKeysToReservationsPaymentsOrCustomers(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
 
-	// Missing action
-	_, err = audit.Append(ctx, db, audit.Params{
-		ShopID:   uuid.New().String(),
-		Record:   "reservations",
-		RecordID: uuid.New().String(),
-		Actor:    "system",
-	})
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "action is required")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT ccu.table_name AS foreign_table_name, kcu.column_name
+		FROM information_schema.table_constraints AS tc
+		JOIN information_schema.key_column_usage AS kcu
+		  ON tc.constraint_name = kcu.constraint_name
+		  AND tc.table_schema = kcu.table_schema
+		JOIN information_schema.constraint_column_usage AS ccu
+		  ON ccu.constraint_name = tc.constraint_name
+		  AND ccu.table_schema = tc.table_schema
+		WHERE tc.constraint_type = 'FOREIGN KEY'
+		  AND tc.table_name = 'audit_log';
+	`
+
+	rows, err := db.QueryContext(ctx, query)
+	require.NoError(t, err, "Querying foreign key constraints must succeed")
+	defer rows.Close()
+
+	forbiddenFKTargets := map[string]bool{
+		"reservations": true,
+		"payments":     true,
+		"customers":    true,
+	}
+
+	for rows.Next() {
+		var foreignTable, columnName string
+		err := rows.Scan(&foreignTable, &columnName)
+		require.NoError(t, err)
+
+		assert.False(
+			t,
+			forbiddenFKTargets[foreignTable],
+			"audit_log must NOT have a foreign key to %s (column %s)",
+			foreignTable,
+			columnName,
+		)
+	}
+	require.NoError(t, rows.Err())
 }

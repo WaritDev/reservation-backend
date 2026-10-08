@@ -39,169 +39,322 @@ type TestEvent struct {
 
 type ScenarioMeta struct {
 	Domain     string
+	Section    string
 	ScenarioID string
 	Title      string
 	Order      int
 }
 
 var scenarioRegistry = map[string]ScenarioMeta{
-	// Issue 1: The Shelf & Front Desk (Phase 1 MVP)
-	"TestTS1_TheShelfAnswers": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1",
-		Title:      "The Shelf Answers: All 23 Phase 1 front-desk routes verified",
+	// =========================================================================
+	// ISSUE 1: The Shelf & Front Desk (Phase 1 MVP) - 7 Acceptance Criteria Sections
+	// =========================================================================
+
+	// [1] Routing and the base path
+	"TestAC1_1_All23RoutesAnswerUnderAPIV1": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Routing and the base path",
+		ScenarioID: "AC-1.1",
+		Title:      "All twenty-three routes in Contract answer under /api/v1",
 		Order:      10,
 	},
-	"TestOperatingDay_SlotsComputeCorrectly": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1.1",
-		Title:      "Operating Day Calculation: Strict 1-hour slot boundaries (Bangkok time)",
+	"TestAC1_2_NonContractPathReturns404EnvelopeNotHTML": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Routing and the base path",
+		ScenarioID: "AC-1.2",
+		Title:      "A path not in Contract returns 404 with error envelope, not framework HTML",
 		Order:      11,
 	},
-	"TestResponseEncoder_RefusesFloatForAmounts": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1.2",
-		Title:      "Financial Precision: Refuses float amounts, enforces integer Satang",
+	"TestAC1_3_EveryResponseCarriesRequestIdHeader": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Routing and the base path",
+		ScenarioID: "AC-1.3",
+		Title:      "Every response carries request id header, and same id appears in log line",
 		Order:      12,
 	},
-	"TestFixtures_ObviouslyInvented": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1.3",
-		Title:      "Seed Data Isolation: Fixtures visibly non-dialable and isolated",
+	"TestAC1_4_NoRouteAcceptsShopIdentifierInPathQueryOrBody": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Routing and the base path",
+		ScenarioID: "AC-1.4",
+		Title:      "No route accepts a shop identifier in its path, query or body",
 		Order:      13,
 	},
-	"TestRouting_MethodNotAllowedReturns405": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1.4",
-		Title:      "Routing Compliance: 405 Method Not Allowed with standard envelope",
-		Order:      14,
-	},
-	"TestRouting_404FallbackReturnsEnvelope": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1.5",
-		Title:      "Routing Fallback: 404 Not Found returns structured envelope",
-		Order:      15,
-	},
-	"TestRouting_RefusesShopIdentifier": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1.6",
-		Title:      "Tenant Guard: Rejects shop_id / shop in query parameters & body",
-		Order:      16,
-	},
-	"TestAvailability_WholeHoursBetweenOpensAndClosesAt": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-1.7",
-		Title:      "Operating Slots: Strict whole hours between opens_at and closes_at",
-		Order:      17,
-	},
-	"TestTS2_ACustomerSeesNoInternalState": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-2",
-		Title:      "Customer Privacy: Zero internal room UUIDs or turnaround leaked",
+
+	// [2] Response shapes
+	"TestAC2_1_EachRouteContainsExactlyContractFieldsNoExtras": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Response shapes",
+		ScenarioID: "AC-2.1",
+		Title:      "Each route response contains exactly fields listed in Contract — no extras",
 		Order:      20,
 	},
-	"TestCancelReservation_ReturnsCancelledStatusAndNoLeakedState": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-2.1",
-		Title:      "Cancellation Masking: Safe cancellation envelope with hidden internal state",
+	"TestAC2_2_EveryTimestampRFC3339WithOffsetNoBareDateTime": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Response shapes",
+		ScenarioID: "AC-2.2",
+		Title:      "Every timestamp is RFC 3339 with an offset, and no bare date-time",
 		Order:      21,
 	},
-	"TestCustomerEndpoints_LeakNoInternalState": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-2.2",
-		Title:      "Customer API Surface: Rigorous leak verification across customer endpoints",
+	"TestAC2_3_EveryAmountIsIntegerSatangNoFloatOrDecimalString": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Response shapes",
+		ScenarioID: "AC-2.3",
+		Title:      "Every amount is integer Satang, refusing float or decimal string for money",
 		Order:      22,
 	},
-	"TestTS3_WrongSessionWrongDoor": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-3",
-		Title:      "RBAC Session Isolation: Strict role enforcement (Customer vs Staff vs Admin)",
-		Order:      30,
+	"TestAC2_4_AvailabilityWholeHoursBetweenOpensAndClosesAt": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Response shapes",
+		ScenarioID: "AC-2.4",
+		Title:      "GET /availability returns whole hours between operating day opens & closes",
+		Order:      23,
 	},
-	"TestTS4_NoSessionAtAll": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-4",
-		Title:      "Unauthenticated Protection: 401 Unauthorized envelope for guests with no cookie",
-		Order:      40,
-	},
-	"TestRateLimiter_BurstReturns429WithRetryAfter": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-4.1",
-		Title:      "Rate Limiter: Burst protection returns 429 Too Many Requests with Retry-After",
-		Order:      41,
-	},
-	"TestTS5_TheGuardHolds": {
-		Domain:     "ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
-		ScenarioID: "TS-5",
-		Title:      "Release Build Guard: Stub registry accurately accounts for Phase 1 routes",
-		Order:      50,
+	"TestAC2_5_CloseBookingReturnsHoursUsedAndNoOtherField": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Response shapes",
+		ScenarioID: "AC-2.5",
+		Title:      "POST /staff/bookings/{id}/close returns hours_used and no other field",
+		Order:      24,
 	},
 
-	// Issue 3: Immutable Audit Log Engine
-	"TestAC_TheSinglePathCodebaseSearch": {
+	// [3] Internal state never reaches the customer
+	"TestAC3_1_NoCustomerResponseContainsLockedConfirmedOrComplete": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Internal state never reaches the customer",
+		ScenarioID: "AC-3.1",
+		Title:      "No customer-facing response contains locked, confirmed or complete",
+		Order:      30,
+	},
+	"TestAC3_2_StatusOnCustomerPayloadStrictlyThreeValues": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Internal state never reaches the customer",
+		ScenarioID: "AC-3.2",
+		Title:      "Status on customer payload is strictly: upcoming, finished, cancelled",
+		Order:      31,
+	},
+	"TestAC3_3_NoCustomerResponseContainsExpiryCountdownOrRuleId": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Internal state never reaches the customer",
+		ScenarioID: "AC-3.3",
+		Title:      "No customer response contains expiry, countdown, requirement or rule id",
+		Order:      32,
+	},
+	"TestAC3_4_StaffBookingPayloadDoesCarryState": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Internal state never reaches the customer",
+		ScenarioID: "AC-3.4",
+		Title:      "A staff booking payload does carry state",
+		Order:      33,
+	},
+
+	// [4] Sessions and refusals
+	"TestAC4_1_CustomerRouteWithNoSessionReturns401Not500": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Sessions and refusals",
+		ScenarioID: "AC-4.1",
+		Title:      "A customer route called with no session returns 401 with envelope, not 500",
+		Order:      40,
+	},
+	"TestAC4_2_CrossRoleCallsReturn403Forbidden": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Sessions and refusals",
+		ScenarioID: "AC-4.2",
+		Title:      "Staff route with customer session returns 403, and customer with staff 403",
+		Order:      41,
+	},
+	"TestAC4_3_StaffCallbackNonAllowlistedGoogleAddressReturns403": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Sessions and refusals",
+		ScenarioID: "AC-4.3",
+		Title:      "GET /auth/staff/callback for Google email absent from allow-list returns 403",
+		Order:      42,
+	},
+	"TestAC4_4_DeleteStaffSessionReturns204AndClearsCookie": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Sessions and refusals",
+		ScenarioID: "AC-4.4",
+		Title:      "DELETE /staff/session returns 204 and the cookie is cleared",
+		Order:      43,
+	},
+	"TestAC4_5_BurstToCreateReservationRateLimitedWith429AndRetryAfter": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Sessions and refusals",
+		ScenarioID: "AC-4.5",
+		Title:      "A burst of requests to POST /reservations from one source rate limited 429",
+		Order:      44,
+	},
+
+	// [5] Errors
+	"TestAC5_1_EveryNon2xxResponseBodyMatchesErrorEnvelope": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Errors",
+		ScenarioID: "AC-5.1",
+		Title:      "Every non-2xx body is {\"error\": {\"code\", \"message\"}}, retry on 429 only",
+		Order:      50,
+	},
+	"TestAC5_2_NoErrorBodyContainsStackTraceSQLOrTableNames": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Errors",
+		ScenarioID: "AC-5.2",
+		Title:      "No error body contains stack trace, SQL fragment, file path or table name",
+		Order:      51,
+	},
+
+	// [6] The stub guard
+	"TestAC6_1_EveryRouteStillAnsweringFromFixturesCarriesXStubTrue": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "The stub guard",
+		ScenarioID: "AC-6.1",
+		Title:      "Every route still answering from fixtures carries X-Stub: true",
+		Order:      60,
+	},
+	"TestAC6_2_StubRegistryListsAllTwentyThreeRoutesOnMerge": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "The stub guard",
+		ScenarioID: "AC-6.2",
+		Title:      "The stub registry lists all twenty-three routes on merge",
+		Order:      61,
+	},
+	"TestAC6_3_ReleaseBuildFailsWhileRegistryNonEmptyNamingRoutes": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "The stub guard",
+		ScenarioID: "AC-6.3",
+		Title:      "Release build fails while registry non-empty, naming routes still stubbed",
+		Order:      62,
+	},
+	"TestAC6_4_NoFixtureRecordUsesRealPersonDetails": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "The stub guard",
+		ScenarioID: "AC-6.4",
+		Title:      "No fixture record uses a name, telephone number or email of a real person",
+		Order:      63,
+	},
+
+	// [7] Conformance — the real done criterion
+	"TestAC7_1_ContractShapesReconciledAgainstFrontendMock": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Conformance — the real done criterion",
+		ScenarioID: "AC-7.1",
+		Title:      "The shapes in Contract reconciled against src/mock/ and ticket amended",
+		Order:      70,
+	},
+	"TestAC7_2_PrototypeRunsWithFetchCallsZeroFrontendChanges": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Conformance — the real done criterion",
+		ScenarioID: "AC-7.2",
+		Title:      "Prototype runs with fetch against routes and zero src/components changes",
+		Order:      71,
+	},
+	"TestAC7_3_ConformanceFailsWhenRouteStopsMatchingContract": {
+		Domain:     "ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
+		Section:    "Conformance — the real done criterion",
+		ScenarioID: "AC-7.3",
+		Title:      "A conformance test fails when any route's response stops matching Contract",
+		Order:      72,
+	},
+
+	// =========================================================================
+	// ISSUE 3: Immutable Audit Log Engine - 4 Acceptance Criteria Sections
+	// =========================================================================
+
+	// [1] Append-only
+	"TestAC1_1_ApplicationRoleUpdateFailsWithPermissionError": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "AC-1",
-		Title:      "Single Write Path: Audit writes strictly funnel through single helper",
+		Section:    "Append-only",
+		ScenarioID: "AC-1.1",
+		Title:      "Connecting as app role and running UPDATE fails with permission error",
 		Order:      100,
 	},
-	"TestAC_TheEntryProperties": {
+	"TestAC1_2_ApplicationRoleDeleteFailsWithPermissionError": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "AC-2",
-		Title:      "Audit Schema: Mandatory tenant, actor, action, and JSON snapshot",
+		Section:    "Append-only",
+		ScenarioID: "AC-1.2",
+		Title:      "The same connection running DELETE fails with a permission error",
 		Order:      101,
 	},
-	"TestAC_HelperRequiresMandatoryFields": {
+	"TestAC1_3_ApplicationRoleCanInsertAndSelect": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "AC-3",
-		Title:      "Write Validation: Helper validates shop_id, actor, and action presence",
+		Section:    "Append-only",
+		ScenarioID: "AC-1.3",
+		Title:      "The same connection can INSERT and SELECT",
 		Order:      102,
 	},
-	"TestTS1_TheDatabaseRefuses": {
+
+	// [2] The entry
+	"TestAC2_1_EntryHasNonNullRecordRecordIDActorActionTimestamp": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "TS-1",
-		Title:      "Database Trigger: SQLSTATE 42501 refuses any UPDATE, DELETE, or TRUNCATE",
+		Section:    "The entry",
+		ScenarioID: "AC-2.1",
+		Title:      "Every entry has non-null record, record id, actor, action & timestamp",
 		Order:      110,
 	},
-	"TestTS1_AppRoleRevoke": {
+	"TestAC2_2_ActorAcceptsSystemAndStoredAsWritten": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "TS-1.1",
-		Title:      "Privilege Revocation: DB user app_user restricted to append-only INSERT/SELECT",
+		Section:    "The entry",
+		ScenarioID: "AC-2.2",
+		Title:      "actor accepts system and the value is stored as written",
 		Order:      111,
 	},
-	"TestTS2_ARolledBackWriteLogsNothing": {
+	"TestAC2_3_BeforeNullForCreationAndAfterNullForDeletion": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "TS-2.1",
-		Title:      "Transaction Rollback: Aborted booking operations record zero audit entries",
+		Section:    "The entry",
+		ScenarioID: "AC-2.3",
+		Title:      "before is null for a creation and after is null for a deletion",
+		Order:      112,
+	},
+	"TestAC2_4_SourceCarriesRequestIdAndAppearsInLog": {
+		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
+		Section:    "The entry",
+		ScenarioID: "AC-2.4",
+		Title:      "source carries request id, and that id appears in application log",
+		Order:      113,
+	},
+
+	// [3] The single path
+	"TestAC3_1_CodebaseSearchFindsExactlyOneInsertInHelper": {
+		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
+		Section:    "The single path",
+		ScenarioID: "AC-3.1",
+		Title:      "Search of codebase finds exactly one INSERT against audit_log, in helper",
 		Order:      120,
 	},
-	"TestTS2_ACommittedWritePersists": {
+	"TestAC3_2_HelperRunsInCallerTransactionRollbackLeavesNoEntry": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "TS-2.2",
-		Title:      "Transaction Commit: Atomic commit writes reservation and audit together",
+		Section:    "The single path",
+		ScenarioID: "AC-3.2",
+		Title:      "Helper runs in caller transaction, so rolled-back write leaves no entry",
 		Order:      121,
 	},
-	"TestTS3_TheLogOutlivesTheRecord": {
+
+	// [4] Survival
+	"TestAC4_1_DeletingReservationLeavesAuditEntriesInPlace": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "TS-3.1",
-		Title:      "Audit Immutability: Audit log entries survive entity record deletion",
+		Section:    "Survival",
+		ScenarioID: "AC-4.1",
+		Title:      "Deleting a reservations row leaves its audit entries in place",
 		Order:      130,
 	},
-	"TestTS3_NoForeignKeysToEntities": {
+	"TestAC4_2_NoForeignKeysToReservationsPaymentsOrCustomers": {
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
-		ScenarioID: "TS-3.2",
-		Title:      "Schema Resilience: Immutable audit log has no foreign keys to entities",
+		Section:    "Survival",
+		ScenarioID: "AC-4.2",
+		Title:      "audit_log has no foreign key to reservations, payments or customers",
 		Order:      131,
 	},
 
-	// API Documentation & Collaboration
+	// =========================================================================
+	// API Documentation & Team Collaboration
+	// =========================================================================
 	"TestSwaggerUI_Endpoints": {
 		Domain:     "API DOCUMENTATION & TEAM COLLABORATION",
+		Section:    "Interactive OpenAPI & Discussions",
 		ScenarioID: "DOC-1",
 		Title:      "OpenAPI 2.0 / 3.0 Specs: Live Swagger UI, JSON, and YAML specs operational",
 		Order:      200,
 	},
 	"TestSwaggerUI_GiscusEmbedded": {
 		Domain:     "API DOCUMENTATION & TEAM COLLABORATION",
+		Section:    "Interactive OpenAPI & Discussions",
 		ScenarioID: "DOC-2",
 		Title:      "Interactive Feedback: Giscus GitHub Discussions embedded into Swagger UI",
 		Order:      201,
@@ -284,6 +437,7 @@ func runPresentationAcceptanceTests() {
 			if !hasMeta {
 				meta = ScenarioMeta{
 					Domain:     "OTHER VERIFICATIONS",
+					Section:    "General Tests",
 					ScenarioID: "TEST",
 					Title:      testName,
 					Order:      999,
@@ -319,7 +473,7 @@ func runPresentationAcceptanceTests() {
 
 	// Sort domains in logical presentation order
 	domainOrder := []string{
-		"ISSUE-1: THE SHELF & FRONT DESK OPERATIONS",
+		"ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
 		"ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
 		"API DOCUMENTATION & TEAM COLLABORATION",
 		"OTHER VERIFICATIONS",
@@ -342,36 +496,51 @@ func runPresentationAcceptanceTests() {
 		})
 
 		fmt.Printf("%s%s📦 DOMAIN: %s%s\n", colorBold, colorPurple, domain, colorReset)
-		fmt.Println(strings.Repeat("─", 94))
+		fmt.Println(strings.Repeat("─", 104))
 
+		currentSection := ""
 		for _, t := range tests {
+			if t.Meta.Section != "" && t.Meta.Section != currentSection {
+				currentSection = t.Meta.Section
+				fmt.Printf("\n  %s%s📋 %s%s\n", colorBold, colorCyan, currentSection, colorReset)
+			}
+
 			elapsedStr := fmt.Sprintf("%.2fms", t.Elapsed*1000)
 			if t.Elapsed < 0.001 {
 				elapsedStr = "< 1ms"
 			}
 
+			indent := "  "
+			titleWidth := 78
+			if t.Meta.Section != "" {
+				indent = "    "
+				titleWidth = 76
+			}
+
 			if t.Passed {
 				passedCount++
-				fmt.Printf("  %s✔ [PASS]%s  %s%-7s%s  %-68s %s[%s]%s\n",
+				fmt.Printf("%s%s✔ [PASS]%s  %s%-7s%s  %-*s %s[%s]%s\n",
+					indent,
 					colorGreen, colorReset,
 					colorBold, t.Meta.ScenarioID, colorReset,
-					truncateString(t.Meta.Title, 68),
+					titleWidth, truncateString(t.Meta.Title, titleWidth),
 					colorGray, elapsedStr, colorReset,
 				)
 			} else {
 				failedCount++
-				fmt.Printf("  %s✖ [FAIL]%s  %s%-7s%s  %-68s %s[%s]%s\n",
+				fmt.Printf("%s%s✖ [FAIL]%s  %s%-7s%s  %-*s %s[%s]%s\n",
+					indent,
 					colorRed, colorReset,
 					colorBold, t.Meta.ScenarioID, colorReset,
-					truncateString(t.Meta.Title, 68),
+					titleWidth, truncateString(t.Meta.Title, titleWidth),
 					colorRed, elapsedStr, colorReset,
 				)
 				if len(t.Output) > 0 {
-					fmt.Printf("      %sDetails:%s\n", colorRed, colorReset)
+					fmt.Printf("%s      %sDetails:%s\n", indent, colorRed, colorReset)
 					for _, line := range t.Output {
 						cleanLine := strings.TrimRight(line, "\r\n")
 						if cleanLine != "" {
-							fmt.Printf("      %s| %s%s\n", colorGray, cleanLine, colorReset)
+							fmt.Printf("%s      %s| %s%s\n", indent, colorGray, cleanLine, colorReset)
 						}
 					}
 				}
@@ -384,25 +553,27 @@ func runPresentationAcceptanceTests() {
 }
 
 func printBanner() {
+	border := strings.Repeat("=", 104)
 	fmt.Printf("%s%s", colorBold, colorCyan)
-	fmt.Println("====================================================================================")
-	fmt.Println("             🚀 RESERVATION BACKEND ENGINE — ACCEPTANCE TEST REPORT                ")
-	fmt.Println("====================================================================================")
+	fmt.Println(border)
+	fmt.Println("                          🚀 RESERVATION BACKEND ENGINE — ACCEPTANCE TEST REPORT                         ")
+	fmt.Println(border)
 	fmt.Printf("%s", colorReset)
 	fmt.Printf(" %s• Target:%s       Phase 1 MVP (The Shelf, Front Desk, Audit Logging, & Discussions)\n", colorGray, colorReset)
 	fmt.Printf(" %s• Multi-Tenancy:%s Database Engine Level (PostgreSQL Row Level Security)\n", colorGray, colorReset)
 	fmt.Printf(" %s• Concurrency:%s   Zero Double-Booking Guarantee (PostgreSQL EXCLUDE USING gist)\n", colorGray, colorReset)
 	fmt.Printf(" %s• Timezone:%s      Strictly Enforced Asia/Bangkok (UTC+7)\n", colorGray, colorReset)
 	fmt.Printf("%s%s", colorBold, colorCyan)
-	fmt.Println("====================================================================================")
+	fmt.Println(border)
 	fmt.Printf("%s\n", colorReset)
 }
 
 func printSummary(passed, failed, total int, elapsed time.Duration) {
+	border := strings.Repeat("=", 104)
 	fmt.Printf("%s%s", colorBold, colorCyan)
-	fmt.Println("====================================================================================")
-	fmt.Println("                               📊 SUMMARY STATISTICS                                ")
-	fmt.Println("====================================================================================")
+	fmt.Println(border)
+	fmt.Println("                                            📊 SUMMARY STATISTICS                                            ")
+	fmt.Println(border)
 	fmt.Printf("%s", colorReset)
 
 	successRate := 0.0
@@ -425,7 +596,7 @@ func printSummary(passed, failed, total int, elapsed time.Duration) {
 	}
 
 	fmt.Printf("%s%s", colorBold, colorCyan)
-	fmt.Println("====================================================================================")
+	fmt.Println(border)
 	fmt.Printf("%s\n", colorReset)
 }
 

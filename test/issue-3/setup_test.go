@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,4 +75,17 @@ func cleanTestShop(t *testing.T, db *sql.DB, shopID string) {
 	_, _ = db.ExecContext(ctx, "DELETE FROM rooms WHERE shop_id = $1;", shopID)
 	_, _ = db.ExecContext(ctx, "DELETE FROM room_types WHERE shop_id = $1;", shopID)
 	_, _ = db.ExecContext(ctx, "DELETE FROM shops WHERE id = $1;", shopID)
+}
+
+func assertPermissionDenied(t *testing.T, err error) {
+	t.Helper()
+	errStr := strings.ToLower(err.Error())
+	require.True(
+		t,
+		strings.Contains(errStr, "permission denied") ||
+			strings.Contains(errStr, "insufficient_privilege") ||
+			strings.Contains(errStr, "42501"),
+		"Expected permission error (SQLSTATE 42501 / permission denied), got: %v",
+		err,
+	)
 }
