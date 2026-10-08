@@ -32,4 +32,5 @@ func init() {
 	rootCmd.AddCommand(printConfigCmd)
 	rootCmd.AddCommand(generateSQLBuilderCmd)
 	rootCmd.AddCommand(swaggerCmd)
+	rootCmd.AddCommand(testAcceptanceCmd)
 }

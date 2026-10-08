@@ -16,7 +16,7 @@ test:
 	go test -v ./...
 
 test-acceptance:
-	go test -v ./test/...
+	go run main.go test-acceptance
 
 sqlc:
 	sqlc generate
