@@ -1,172 +1,199 @@
-# Reservation Backend (Go + Fiber + GORM + Clean Architecture)
+# 🏨 Room Reservation Backend Engine
 
-A robust Go backend project architected with **Clean Architecture**, powered by **Fiber v2** and **GORM** (supporting both SQLite and PostgreSQL), featuring **Database Migration Version Control** for future schema scalability.
+[![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go)](https://golang.org)
+[![Fiber v2](https://img.shields.io/badge/Fiber-v2-00ACD7?style=flat&logo=go)](https://gofiber.io)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat&logo=postgresql)](https://www.postgresql.org)
+[![sqlc](https://img.shields.io/badge/sqlc-v1.30.0-blue)](https://sqlc.dev)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
----
+A high-performance Go backend built with **Clean Architecture**, **Fiber v2**, **PostgreSQL**, and **sqlc**.
 
-## 🏛️ Project Architecture (Clean Architecture)
-
-```
-reservation-backend/
-├── cmd/
-│   ├── api/
-│   │   └── main.go              # Application entry point: loads config, connects DB, executes migrations, wires DI, and starts Fiber server (Port 8081)
-│   └── migrate/
-│       └── main.go              # CLI tool for database migration version control (up, down, status, to)
-├── internal/
-│   ├── config/
-│   │   └── config.go            # Application configurations (.env & environment variables)
-│   ├── database/
-│   │   ├── database.go          # GORM connection pool & drivers (SQLite / PostgreSQL)
-│   │   └── migration/           # Database migration version control (Gormigrate)
-│   │       └── migration.go     # Migration history records and execution logic (up/down/status)
-│   ├── domain/                  # Enterprise business rules (Entities & Interfaces)
-│   │   ├── health.go            # Health domain models & contracts
-│   │   └── reservation.go       # Sample Reservation entity & repository interfaces
-│   ├── repository/              # Data Access Layer (GORM implementation)
-│   │   └── health_repository.go # Database ping and connectivity verification
-│   ├── usecase/                 # Application Business Logic Layer
-│   │   └── health_usecase.go    # Computes uptime, verifies DB status, evaluates system health
-│   └── handler/                 # Presentation / HTTP Delivery Layer (Fiber)
-│       ├── health_handler.go    # Fiber HTTP handler for GET /health
-│       ├── health_handler_test.go
-│       └── router.go            # Middlewares (Logger, Recover, CORS) and route definitions
-├── pkg/
-│   └── response/
-│       └── response.go          # Standardized JSON response utilities
-├── .env                         # Local environment variables (Default: APP_PORT=8081)
-├── .env.example                 # Environment variables template
-├── docker-compose.yml           # PostgreSQL 16 container for development
-├── Makefile                     # Shortcut commands for running, building, testing, migrations
-├── go.mod
-└── go.sum
-```
+Provides the complete **Phase 1 Shelf**—all 23 HTTP routes under `/api/v1` answering with fixture data and realistic payload shapes—allowing developers, frontend teams, and integration tests to interact with the API immediately without external service dependencies.
 
 ---
 
-## 🚀 Getting Started
+## 🏗 Project Architecture & Directory Layout
 
-### Prerequisites
-- Go 1.25+ (or 1.26+)
-- Docker & Docker Compose (optional for PostgreSQL)
+```
+├── cmd/                          # Application entry points and CLI commands
+│   ├── root.go                   # Root command for the CLI
+│   ├── serve_cmd.go              # Command to start the server
+│   ├── migrate_cmd.go            # Command to run database migrations
+│   ├── new_migration_cmd.go      # Command to create new migration files
+│   ├── print_config_cmd.go       # Command to print the current configuration
+│   └── generate_sql_builder.go   # Command to generate SQL builder files (sqlc)
+├── db/                           # Database-related files
+│   ├── migrations/               # Database migration files (.up.sql / .down.sql)
+│   └── queries/                  # Type-safe SQL queries for sqlc
+├── docs/                         # Documentation files
+│   └── swagger.yaml              # API specification in OpenAPI 3.0 / Swagger format
+├── internal/                     # Internal application code
+│   ├── api/                      # Delivery layer
+│   │   └── http/                 # HTTP API components
+│   │       ├── handler/          # HTTP handlers (healthcheck, customer, staff, admin)
+│   │       ├── middleware/       # HTTP middleware (auth, rate_limit, tenant, request_id)
+│   │       └── route/            # HTTP route definitions (all 23 endpoints + fallback)
+│   ├── config/                   # Application configuration (YAML, .env, env vars)
+│   ├── domain/                   # Domain layer (entities, errors, repository interfaces)
+│   ├── infra/                    # Infrastructure layer
+│   │   └── db/                   # Database connection, transactor, sqlc model_gen, repositories
+│   ├── server/                   # Server setup, dependency injection, lifecycle
+│   ├── usecase/                  # Application business logic
+│   └── util/                     # Utility functions (httpresponse envelope, conventions encoder)
+├── test/                         # Acceptance criteria test suites
+│   └── issue-1/                  # Issue 1: API, Phase 1 Shelf (TS-1 - TS-5)
+├── docker-compose.yaml           # Docker Compose configuration (PostgreSQL 16 + API)
+├── Dockerfile                    # Multi-stage Docker build
+├── env.yaml                      # Default environment configuration
+├── main.go                       # Main application entry point
+├── Makefile                      # Make targets for development and builds
+├── sqlc.yaml                     # sqlc configuration
+└── README.md                     # Project documentation
+```
 
-### 1. Run with SQLite (Zero-config, ready out-of-the-box)
+---
+
+## ⚡ Quickstart
+
+### 1. Clone & Setup Environment
+
+```bash
+git clone https://github.com/FufongLabs/reservation-backend.git
+cd reservation-backend
+```
+
+### 2. Choose How to Run
+
+#### Option A: Docker Compose (Zero Setup — Recommended)
+Starts both PostgreSQL 16 and the API server container with automated migrations:
+
+```bash
+docker compose up -d
+```
+> 🚀 API server will be available at **`http://localhost:8081`**
+> 
+> - View logs: `docker compose logs -f api`
+> - Stop containers: `docker compose down`
+
+---
+
+#### Option B: Standalone Go Server (No Database Required)
+If you want to run the server directly or develop without PostgreSQL/Docker running, the backend automatically detects offline databases and starts in **Standalone Shelf Mode**:
 
 ```bash
 make run
 # or
-go run cmd/api/main.go
-```
-> The server will start on `http://localhost:8081` and automatically apply any pending migrations (`AUTO_MIGRATE=true`).
-
-### 2. Run with PostgreSQL (via Docker Compose)
-
-1. Start the PostgreSQL container:
-   ```bash
-   make docker-up
-   # or
-   docker compose up -d
-   ```
-2. Update your `.env` file:
-   ```dotenv
-   DB_DRIVER=postgres
-   DB_HOST=localhost
-   DB_PORT=5432
-   DB_USER=postgres
-   DB_PASSWORD=postgres
-   DB_NAME=reservation_db
-   DB_SSLMODE=disable
-   ```
-3. Run the server:
-   ```bash
-   make run
-   ```
-
----
-
-## 🗄️ Database Migration Version Control
-
-Database migrations are managed via **Gormigrate**, ensuring precise schema versioning, transaction-safe rollbacks, and historical audit logs in the `migrations` table:
-
-### Migration Commands
-
-| Command | Description |
-|---|---|
-| `make migrate-status` | Display the status of all migrations (`✅ APPLIED` / `⏳ PENDING`) |
-| `make migrate-up` | Execute all pending migrations |
-| `make migrate-down` | Rollback the most recently applied migration |
-| `go run cmd/migrate/main.go to <id>` | Migrate up to a specific version ID |
-| `go run cmd/migrate/main.go rollback-to <id>` | Rollback down to a specific version ID |
-
-### Adding a New Migration
-
-Open `internal/database/migration/migration.go` and append a new migration struct to `GetMigrations()`:
-
-```go
-{
-    ID: "202609240002_add_special_request_to_reservations",
-    Migrate: func(tx *gorm.DB) error {
-        type Reservation struct {
-            SpecialRequests string `gorm:"type:text"`
-        }
-        return tx.AutoMigrate(&Reservation{})
-    },
-    Rollback: func(tx *gorm.DB) error {
-        return tx.Migrator().DropColumn("reservations", "special_requests")
-    },
-},
+go run main.go
 ```
 
 ---
 
-## 🧪 Running Tests
+#### Option C: Live-Reload Development (with Air)
+Automatically watches files and restarts on code changes:
 
 ```bash
-make test
-# or
-go test -v ./...
+make dev
 ```
 
 ---
 
-## 📡 API Endpoints (Port 8081)
+## 📖 API Documentation for Frontend
 
-### 1. Health Check
-- **Endpoint**: `GET /health` or `GET /api/v1/health`
-- **Method**: `GET`
-- **Status Code**: `200 OK` (when healthy) or `503 Service Unavailable` (when DB unreachable)
-- **Response Format**:
+The full API contract for all 23 routes is available in **OpenAPI / Swagger YAML**:
+
+📁 **[docs/swagger.yaml](file:///Users/warit/reservation-backend/docs/swagger.yaml)**
+
+Frontend developers can:
+1. Import `docs/swagger.yaml` into Swagger Editor, Postman, or Insomnia.
+2. Generate TypeScript types and SDKs using `openapi-typescript` or `swagger-codegen`.
+
+### Key API Conventions
+- **Currency**: Represented exclusively as integer **Satang** (e.g., `10000` = 100 THB).
+- **Timestamps**: RFC 3339 with timezone offset (`2026-11-01T10:00:00+07:00`).
+- **Error Format**: Unified error envelope on all non-2xx statuses:
   ```json
   {
-    "success": true,
-    "message": "System health status retrieved successfully",
-    "data": {
-      "status": "healthy",
-      "service": "reservation-backend",
-      "version": "1.0.0",
-      "environment": "development",
-      "uptime": "18s",
-      "timestamp": "2026-10-01T04:28:08.669734Z",
-      "database": {
-        "status": "UP",
-        "driver": "postgres",
-        "message": "Database connection is operational"
-      }
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Access denied to this resource"
     }
   }
   ```
+- **Cross-Door Refusal**: Customer sessions calling staff routes or staff sessions calling customer routes receive `403 Forbidden` (not `401`).
 
-### 2. Root Welcome Endpoint
-- **Endpoint**: `GET /`
-- **Method**: `GET`
-- **Response Format**:
-  ```json
-  {
-    "success": true,
-    "message": "Welcome to reservation-backend API",
-    "data": {
-      "docs": "/health or /api/v1/health",
-      "version": "1.0.0"
-    }
-  }
-  ```
+---
+
+## 🛠 CLI Commands
+
+The binary includes built-in CLI commands powered by Cobra:
+
+```bash
+# Start server
+go run main.go serve
+
+# Print configuration (with masked secrets)
+go run main.go print-config
+
+# Run migrations (up / down / status)
+go run main.go migrate up
+go run main.go migrate status
+go run main.go migrate down
+
+# Create a new migration file pair (.up.sql and .down.sql)
+go run main.go new-migration add_custom_index
+
+# Run sqlc code generation
+go run main.go generate-sql-builder
+# or
+make sqlc
+```
+
+---
+
+## 🧪 Testing
+
+The acceptance criteria test suites are organized under `test/`:
+
+```bash
+# Run all tests across the project
+make test
+
+# Run all acceptance criteria test suites
+make test-acceptance
+
+# Run Issue 1 test suite specifically
+go test -v ./test/issue-1/...
+```
+
+All test scenarios (**TS-1**, **TS-2**, **TS-3**, **TS-4**, **TS-5**) and acceptance criteria pass 100%.
+
+---
+
+## 📜 Available Routes (Phase 1 Shelf)
+
+| Domain | Method | Path | Auth / Role | Description |
+|---|---|---|---|---|
+| **System** | `GET` | `/health` | Public | System and DB health check |
+| **Customer** | `GET` | `/api/v1/shop` | Public | Shop information and settings |
+| **Customer** | `GET` | `/api/v1/auth/line/start` | Public | LINE OAuth redirect |
+| **Customer** | `GET` | `/api/v1/auth/line/callback` | Public | LINE OAuth callback (sets cookie) |
+| **Customer** | `GET` | `/api/v1/availability` | Public | Available slots by date |
+| **Customer** | `POST` | `/api/v1/reservations` | `customer` | Create hourly reservation |
+| **Customer** | `GET` | `/api/v1/reservations` | `customer` | List customer reservations |
+| **Customer** | `GET` | `/api/v1/reservations/:id` | `customer` | Get reservation details |
+| **Customer** | `POST` | `/api/v1/reservations/:id/cancel` | `customer` | Cancel reservation |
+| **Staff Auth** | `GET` | `/api/v1/auth/staff/start` | Public | Staff login start |
+| **Staff Auth** | `GET` | `/api/v1/auth/staff/callback` | Public | Staff login callback (sets cookie) |
+| **Staff Auth** | `DELETE` | `/api/v1/staff/session` | Public | Logout staff session |
+| **Staff** | `GET` | `/api/v1/staff/bookings` | `staff` | List bookings |
+| **Staff** | `GET` | `/api/v1/staff/bookings/:id` | `staff` | Get booking detail |
+| **Staff** | `POST` | `/api/v1/staff/bookings` | `staff` | Create walk-in booking |
+| **Staff** | `POST` | `/api/v1/staff/bookings/:id/check-in` | `staff` | Check-in customer |
+| **Staff** | `POST` | `/api/v1/staff/bookings/:id/close` | `staff` | Close booking session |
+| **Staff** | `POST` | `/api/v1/staff/bookings/:id/cancel` | `staff` | Cancel booking |
+| **Staff Admin** | `GET` | `/api/v1/staff/closures` | `staff_admin` | List room closures |
+| **Staff Admin** | `POST` | `/api/v1/staff/closures` | `staff_admin` | Create room closure |
+| **Staff Admin** | `DELETE` | `/api/v1/staff/closures/:id` | `staff_admin` | Delete room closure |
+| **Staff Admin** | `GET` | `/api/v1/staff/people` | `staff_admin` | List staff accounts |
+| **Staff Admin** | `POST` | `/api/v1/staff/people` | `staff_admin` | Create staff account |
+| **Staff Admin** | `PATCH` | `/api/v1/staff/people/:id` | `staff_admin` | Update staff account |

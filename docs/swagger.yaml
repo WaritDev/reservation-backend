@@ -1,0 +1,466 @@
+openapi: 3.0.3
+info:
+  title: Room Reservation Engine API
+  version: 1.0.0
+  description: |
+    Hourly Room Reservation Multi-Tenant Backend Engine.
+    
+    ### Conventions
+    - **Currency / Amounts**: Stored and represented strictly as integer **Satang** (e.g. 100 THB = 10000 satang). No floats.
+    - **Timestamps**: Strictly **RFC 3339 with Timezone Offset** (Asia/Bangkok UTC+7, e.g. `2026-11-01T10:00:00+07:00`).
+    - **Error Format**: Every error response matches the unified error envelope `{"error": {"code": "...", "message": "...", "retry_after": ...}}`.
+    - **Authentication**: Cookie-based sessions via `customer_session` (for customer routes) and `staff_session` (for staff and staff_admin routes).
+
+servers:
+  - url: http://localhost:8081
+    description: Local Development Server
+
+paths:
+  /health:
+    get:
+      summary: System Health Check
+      description: Returns health status of service, uptime, and database connection.
+      responses:
+        '200':
+          description: Service is healthy
+        '503':
+          description: Service is degraded / database unreachable
+
+  /api/v1/shop:
+    get:
+      tags:
+        - Customer
+      summary: Get Shop Information
+      description: Returns branch details, turnaround buffers, and deposit requirements.
+      responses:
+        '200':
+          description: Shop details
+          content:
+            application/json:
+              example:
+                id: "shop_main_01"
+                slug: "main-branch"
+                name: "Central Lounge Bangkok"
+                settings:
+                  turnaround_minutes: 15
+                  deposit_required: false
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/v1/auth/line/start:
+    get:
+      tags:
+        - Customer Auth
+      summary: Start LINE Login
+      description: Initiates OAuth flow with LINE. Redirects to LINE authorization page.
+      responses:
+        '302':
+          description: Redirect to LINE OAuth login
+
+  /api/v1/auth/line/callback:
+    get:
+      tags:
+        - Customer Auth
+      summary: LINE Login Callback
+      description: Receives LINE authorization code, sets `customer_session` cookie (HttpOnly, Secure, SameSite=Lax).
+      responses:
+        '302':
+          description: Redirects to booking screen with customer_session cookie set
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: customer_session=cust_line_sub_12345; Path=/; Secure; HttpOnly; SameSite=Lax
+
+  /api/v1/availability:
+    get:
+      tags:
+        - Customer
+      summary: Check Room Availability
+      description: Query available hourly booking slots for a specified date.
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-11-01"
+      responses:
+        '200':
+          description: Availability slots list
+          content:
+            application/json:
+              example:
+                date: "2026-11-01"
+                slots:
+                  - start_time: "2026-11-01T10:00:00+07:00"
+                    end_time: "2026-11-01T11:00:00+07:00"
+                    available: true
+
+  /api/v1/reservations:
+    post:
+      tags:
+        - Customer
+      summary: Create Reservation
+      description: Books an hourly room reservation. Rate-limited for unauthenticated requests.
+      security:
+        - CustomerCookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - room_type_id
+                - start_time
+                - end_time
+              properties:
+                room_type_id:
+                  type: string
+                  example: "rt_vip"
+                start_time:
+                  type: string
+                  format: date-time
+                  example: "2026-11-01T10:00:00+07:00"
+                end_time:
+                  type: string
+                  format: date-time
+                  example: "2026-11-01T11:00:00+07:00"
+      responses:
+        '200':
+          description: Reservation created successfully
+          content:
+            application/json:
+              example:
+                id: "res_cust_01"
+                status: "confirmed"
+                room_type_id: "rt_vip"
+                booked_start_time: "2026-11-01T10:00:00+07:00"
+                booked_end_time: "2026-11-01T11:00:00+07:00"
+                deposit_amount_satang: 0
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimitedResponse'
+
+    get:
+      tags:
+        - Customer
+      summary: List My Reservations
+      security:
+        - CustomerCookieAuth: []
+      responses:
+        '200':
+          description: List of reservations for current customer
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/v1/reservations/{reservation_id}:
+    get:
+      tags:
+        - Customer
+      summary: Get Reservation Details
+      security:
+        - CustomerCookieAuth: []
+      parameters:
+        - name: reservation_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reservation details
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/v1/reservations/{reservation_id}/cancel:
+    post:
+      tags:
+        - Customer
+      summary: Cancel Reservation
+      security:
+        - CustomerCookieAuth: []
+      parameters:
+        - name: reservation_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reservation cancelled successfully
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/v1/auth/staff/start:
+    get:
+      tags:
+        - Staff Auth
+      summary: Staff Login Start
+      responses:
+        '302':
+          description: Redirects to staff login
+
+  /api/v1/auth/staff/callback:
+    get:
+      tags:
+        - Staff Auth
+      summary: Staff Login Callback
+      responses:
+        '302':
+          description: Sets staff_session cookie and redirects to staff dashboard
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: staff_session=staff_admin_token_xyz; Path=/; Secure; HttpOnly; SameSite=Lax
+
+  /api/v1/staff/session:
+    delete:
+      tags:
+        - Staff Auth
+      summary: Logout Staff Session
+      responses:
+        '204':
+          description: Session terminated and cookie expired
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: staff_session=; Path=/; Max-Age=-1
+
+  /api/v1/staff/bookings:
+    get:
+      tags:
+        - Staff
+      summary: List Bookings for Staff
+      security:
+        - StaffCookieAuth: []
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: List of bookings
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+    post:
+      tags:
+        - Staff
+      summary: Create Staff Walk-In Booking
+      security:
+        - StaffCookieAuth: []
+      responses:
+        '200':
+          description: Booking created
+
+  /api/v1/staff/bookings/{booking_id}:
+    get:
+      tags:
+        - Staff
+      summary: Get Booking Detail
+      security:
+        - StaffCookieAuth: []
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Booking detail
+
+  /api/v1/staff/bookings/{booking_id}/check-in:
+    post:
+      tags:
+        - Staff
+      summary: Check In Guest
+      description: Transitions status to in_session
+      security:
+        - StaffCookieAuth: []
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status changed to in_session
+
+  /api/v1/staff/bookings/{booking_id}/close:
+    post:
+      tags:
+        - Staff
+      summary: Close Booking Session
+      description: Transitions status to complete
+      security:
+        - StaffCookieAuth: []
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status changed to complete
+
+  /api/v1/staff/bookings/{booking_id}/cancel:
+    post:
+      tags:
+        - Staff
+      summary: Cancel Booking
+      description: Transitions status to cancelled
+      security:
+        - StaffCookieAuth: []
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status changed to cancelled
+
+  /api/v1/staff/closures:
+    get:
+      tags:
+        - Staff Admin
+      summary: List Room Closures
+      security:
+        - StaffAdminCookieAuth: []
+      responses:
+        '200':
+          description: List of closures
+    post:
+      tags:
+        - Staff Admin
+      summary: Create Room Closure
+      security:
+        - StaffAdminCookieAuth: []
+      responses:
+        '200':
+          description: Closure created
+
+  /api/v1/staff/closures/{closure_id}:
+    delete:
+      tags:
+        - Staff Admin
+      summary: Delete Room Closure
+      security:
+        - StaffAdminCookieAuth: []
+      parameters:
+        - name: closure_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Closure deleted
+
+  /api/v1/staff/people:
+    get:
+      tags:
+        - Staff Admin
+      summary: List Staff Personnel
+      security:
+        - StaffAdminCookieAuth: []
+      responses:
+        '200':
+          description: List of staff accounts
+    post:
+      tags:
+        - Staff Admin
+      summary: Add Staff Member
+      security:
+        - StaffAdminCookieAuth: []
+      responses:
+        '200':
+          description: Staff account created
+
+  /api/v1/staff/people/{user_id}:
+    patch:
+      tags:
+        - Staff Admin
+      summary: Update Staff Member Role or Info
+      security:
+        - StaffAdminCookieAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Staff account updated
+
+components:
+  securitySchemes:
+    CustomerCookieAuth:
+      type: apiKey
+      in: cookie
+      name: customer_session
+    StaffCookieAuth:
+      type: apiKey
+      in: cookie
+      name: staff_session
+    StaffAdminCookieAuth:
+      type: apiKey
+      in: cookie
+      name: staff_session
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: "FORBIDDEN"
+            message:
+              type: string
+              example: "Access denied to this resource"
+            retry_after:
+              type: integer
+              description: Present only on 429 Too Many Requests
+              example: 30
+
+  responses:
+    ErrorResponse:
+      description: Standard Error Envelope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    RateLimitedResponse:
+      description: Rate Limit Exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            example: 10
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
