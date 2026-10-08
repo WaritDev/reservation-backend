@@ -16,7 +16,12 @@ func NewHandler() *Handler {
 }
 
 // GetShop handles GET /api/v1/shop
-// Contract: { name, logo_url, locale, deposit_required, rate_satang }
+// @Summary      Get Shop Information
+// @Description  Returns shop details, turnaround buffer, and deposit rules
+// @Tags         Customer
+// @Produce      json
+// @Success      200  {object}  ShopResponse
+// @Router       /api/v1/shop [get]
 func (h *Handler) GetShop(c *fiber.Ctx) error {
 	return httpresponse.SendSuccess(c, fiber.StatusOK, ShopResponse{
 		Name:            ShopName,
@@ -28,20 +33,36 @@ func (h *Handler) GetShop(c *fiber.Ctx) error {
 }
 
 // AuthStart handles GET /api/v1/auth/{provider}/start
-// Returns 302 redirect to provider without making outbound requests
+// @Summary      Start LINE OAuth Login
+// @Description  Returns 302 redirect to LINE login
+// @Tags         Customer Auth
+// @Success      302  {string}  string  "Redirect to LINE OAuth login"
+// @Router       /api/v1/auth/line/start [get]
 func (h *Handler) AuthStart(c *fiber.Ctx) error {
 	return c.Redirect("http://127.0.0.1:8081/api/v1/auth/line/callback?code=mock_code", fiber.StatusFound)
 }
 
 // AuthCallback handles GET /api/v1/auth/{provider}/callback
-// Sets customer session cookie and redirects into booking flow
+// @Summary      Handle LINE OAuth Callback
+// @Description  Sets customer session cookie and redirects to booking flow
+// @Tags         Customer Auth
+// @Param        code  query     string  false  "Authorization Code"
+// @Success      302   {string}  string  "Redirect to booking flow"
+// @Router       /api/v1/auth/line/callback [get]
 func (h *Handler) AuthCallback(c *fiber.Ctx) error {
 	middleware.SetSessionCookie(c, middleware.CustomerCookieName, "cust_session_token_somchai", 86400*7)
 	return c.Redirect("/booking", fiber.StatusFound)
 }
 
 // GetAvailability handles GET /api/v1/availability?date=
-// Contract: { operating_day: { date, opens_at, closes_at }, hours: [{ starts_at, ends_at }] }
+// @Summary      Get Room Availability
+// @Description  Returns hourly slot availability across room types for a specified date
+// @Tags         Customer
+// @Produce      json
+// @Param        date  query     string  true  "Date in YYYY-MM-DD format"
+// @Success      200   {object}  AvailabilityResponse
+// @Failure      400   {object}  httpresponse.ErrorResponse
+// @Router       /api/v1/availability [get]
 func (h *Handler) GetAvailability(c *fiber.Ctx) error {
 	dateStr := c.Query("date")
 	if dateStr == "" {
@@ -60,9 +81,14 @@ func (h *Handler) GetAvailability(c *fiber.Ctx) error {
 }
 
 // CreateReservation handles POST /api/v1/reservations
-// Request: { starts_at, ends_at, terms_agreed, privacy_agreed }
-// Response: { id, starts_at, ends_at, rate_satang, total_satang }
-// Note: Stub does not judge bounds - returns 200 even for ranges outside operating day
+// @Summary      Create Reservation
+// @Description  Creates a new reservation for a room type slot
+// @Tags         Customer
+// @Accept       json
+// @Produce      json
+// @Param        request  body      CreateReservationRequest  false  "Reservation request parameters"
+// @Success      200      {object}  CreateReservationResponse
+// @Router       /api/v1/reservations [post]
 func (h *Handler) CreateReservation(c *fiber.Ctx) error {
 	var req CreateReservationRequest
 	_ = c.BodyParser(&req)
@@ -106,8 +132,12 @@ func (h *Handler) CreateReservation(c *fiber.Ctx) error {
 }
 
 // ListReservations handles GET /api/v1/reservations
-// Contract: { bookings: [{ id, starts_at, ends_at, rate_satang, total_satang, status }] }
-// Must return at least one booking at each of: upcoming, finished, cancelled
+// @Summary      List Customer Reservations
+// @Description  Returns customer booking history
+// @Tags         Customer
+// @Produce      json
+// @Success      200  {object}  ListReservationsResponse
+// @Router       /api/v1/reservations [get]
 func (h *Handler) ListReservations(c *fiber.Ctx) error {
 	return httpresponse.SendSuccess(c, fiber.StatusOK, ListReservationsResponse{
 		Bookings: GetSeededBookings(),
@@ -115,7 +145,13 @@ func (h *Handler) ListReservations(c *fiber.Ctx) error {
 }
 
 // GetReservation handles GET /api/v1/reservations/{id}
-// Contract: { id, starts_at, ends_at, rate_satang, total_satang, status }
+// @Summary      Get Reservation Details
+// @Description  Returns reservation details by ID
+// @Tags         Customer
+// @Produce      json
+// @Param        reservation_id  path      string  true  "Reservation UUID"
+// @Success      200             {object}  BookingResponse
+// @Router       /api/v1/reservations/{reservation_id} [get]
 func (h *Handler) GetReservation(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
@@ -141,7 +177,13 @@ func (h *Handler) GetReservation(c *fiber.Ctx) error {
 }
 
 // CancelReservation handles POST /api/v1/reservations/{id}/cancel
-// Contract: { id, starts_at, ends_at, rate_satang, total_satang, status: "cancelled" }
+// @Summary      Cancel Reservation
+// @Description  Cancels an existing reservation
+// @Tags         Customer
+// @Produce      json
+// @Param        reservation_id  path      string  true  "Reservation UUID"
+// @Success      200             {object}  BookingResponse
+// @Router       /api/v1/reservations/{reservation_id}/cancel [post]
 func (h *Handler) CancelReservation(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {

@@ -1,0 +1,819 @@
+{
+    "schemes": [
+        "http",
+        "https"
+    ],
+    "swagger": "2.0",
+    "info": {
+        "description": "Hourly Room Reservation Backend Engine with Single-Deployment Multi-Tenancy.",
+        "title": "Room Reservation Multi-Tenant Backend Engine",
+        "termsOfService": "http://swagger.io/terms/",
+        "contact": {
+            "name": "API Support",
+            "email": "support@reservation.local"
+        },
+        "license": {
+            "name": "Apache 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
+        },
+        "version": "1.0.0"
+    },
+    "host": "localhost:8081",
+    "basePath": "/",
+    "paths": {
+        "/api/v1/auth/line/callback": {
+            "get": {
+                "description": "Sets customer session cookie and redirects to booking flow",
+                "tags": [
+                    "Customer Auth"
+                ],
+                "summary": "Handle LINE OAuth Callback",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Authorization Code",
+                        "name": "code",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to booking flow",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/line/start": {
+            "get": {
+                "description": "Returns 302 redirect to LINE login",
+                "tags": [
+                    "Customer Auth"
+                ],
+                "summary": "Start LINE OAuth Login",
+                "responses": {
+                    "302": {
+                        "description": "Redirect to LINE OAuth login",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/staff/callback": {
+            "get": {
+                "description": "Validates staff email and sets staff session cookie",
+                "tags": [
+                    "Staff Auth"
+                ],
+                "summary": "Handle Staff Login Callback",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Staff email address",
+                        "name": "email",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to staff dashboard",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpresponse.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/staff/start": {
+            "get": {
+                "description": "Redirects staff member to login provider",
+                "tags": [
+                    "Staff Auth"
+                ],
+                "summary": "Start Staff Login",
+                "responses": {
+                    "302": {
+                        "description": "Redirect to login",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/availability": {
+            "get": {
+                "description": "Returns hourly slot availability across room types for a specified date",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Get Room Availability",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Date in YYYY-MM-DD format",
+                        "name": "date",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/customer.AvailabilityResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpresponse.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/reservations": {
+            "get": {
+                "description": "Returns customer booking history",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "List Customer Reservations",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/customer.ListReservationsResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Creates a new reservation for a room type slot",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Create Reservation",
+                "parameters": [
+                    {
+                        "description": "Reservation request parameters",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/customer.CreateReservationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/customer.CreateReservationResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/reservations/{reservation_id}": {
+            "get": {
+                "description": "Returns reservation details by ID",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Get Reservation Details",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Reservation UUID",
+                        "name": "reservation_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/customer.BookingResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/reservations/{reservation_id}/cancel": {
+            "post": {
+                "description": "Cancels an existing reservation",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Cancel Reservation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Reservation UUID",
+                        "name": "reservation_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/customer.BookingResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shop": {
+            "get": {
+                "description": "Returns shop details, turnaround buffer, and deposit rules",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Get Shop Information",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/customer.ShopResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/bookings": {
+            "get": {
+                "description": "Returns bookings list for a specific operating day",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff"
+                ],
+                "summary": "List Staff Bookings",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Date in YYYY-MM-DD format",
+                        "name": "date",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Creates an in-person or front-desk booking",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff"
+                ],
+                "summary": "Create Staff Walk-in Booking",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/bookings/{booking_id}": {
+            "get": {
+                "description": "Returns comprehensive details for a single booking including notification history",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff"
+                ],
+                "summary": "Get Staff Booking Details",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking ID",
+                        "name": "booking_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/bookings/{booking_id}/cancel": {
+            "post": {
+                "description": "Cancels an existing booking from the staff interface",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff"
+                ],
+                "summary": "Cancel Booking by Staff",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking ID",
+                        "name": "booking_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/bookings/{booking_id}/check-in": {
+            "post": {
+                "description": "Transitions booking to in_session and timestamps check-in",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff"
+                ],
+                "summary": "Check-in Customer Booking",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking ID",
+                        "name": "booking_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/bookings/{booking_id}/close": {
+            "post": {
+                "description": "Concludes in-session booking and calculates hours used",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff"
+                ],
+                "summary": "Close Booking Session",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Booking ID",
+                        "name": "booking_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/closures": {
+            "get": {
+                "description": "Returns list of operating schedule closures",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff Admin"
+                ],
+                "summary": "List Emergency Closures",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Schedules an emergency closure period preventing bookings",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff Admin"
+                ],
+                "summary": "Create Emergency Closure",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/closures/{closure_id}": {
+            "delete": {
+                "description": "Removes an existing closure",
+                "tags": [
+                    "Staff Admin"
+                ],
+                "summary": "Delete Emergency Closure",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Closure ID",
+                        "name": "closure_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/people": {
+            "get": {
+                "description": "Returns list of staff accounts and their permissions",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff Admin"
+                ],
+                "summary": "List Staff Members",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Provisions a new staff user",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff Admin"
+                ],
+                "summary": "Create Staff Account",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/people/{user_id}": {
+            "patch": {
+                "description": "Updates in_service or role of a staff member",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Staff Admin"
+                ],
+                "summary": "Update Staff Account Status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/staff/session": {
+            "delete": {
+                "description": "Clears staff session cookie",
+                "tags": [
+                    "Staff Auth"
+                ],
+                "summary": "Log Out Staff Session",
+                "responses": {
+                    "204": {
+                        "description": "No Content",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/health": {
+            "get": {
+                "description": "Get health status of API service and database connectivity",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "System Health Check",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "customer.AvailabilityResponse": {
+            "type": "object",
+            "properties": {
+                "hours": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/customer.HourSlot"
+                    }
+                },
+                "operating_day": {
+                    "$ref": "#/definitions/customer.OperatingDay"
+                }
+            }
+        },
+        "customer.BookingItem": {
+            "type": "object",
+            "properties": {
+                "ends_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "rate_satang": {
+                    "type": "integer"
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Exactly one of: upcoming, finished, cancelled",
+                    "type": "string"
+                },
+                "total_satang": {
+                    "type": "integer"
+                }
+            }
+        },
+        "customer.BookingResponse": {
+            "type": "object",
+            "properties": {
+                "ends_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "rate_satang": {
+                    "type": "integer"
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Exactly one of: upcoming, finished, cancelled",
+                    "type": "string"
+                },
+                "total_satang": {
+                    "type": "integer"
+                }
+            }
+        },
+        "customer.CreateReservationRequest": {
+            "type": "object",
+            "properties": {
+                "ends_at": {
+                    "type": "string"
+                },
+                "privacy_agreed": {
+                    "type": "boolean"
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "terms_agreed": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "customer.CreateReservationResponse": {
+            "type": "object",
+            "properties": {
+                "ends_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "rate_satang": {
+                    "type": "integer"
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "total_satang": {
+                    "type": "integer"
+                }
+            }
+        },
+        "customer.HourSlot": {
+            "type": "object",
+            "properties": {
+                "ends_at": {
+                    "type": "string"
+                },
+                "starts_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "customer.ListReservationsResponse": {
+            "type": "object",
+            "properties": {
+                "bookings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/customer.BookingItem"
+                    }
+                }
+            }
+        },
+        "customer.OperatingDay": {
+            "type": "object",
+            "properties": {
+                "closes_at": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "opens_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "customer.ShopResponse": {
+            "type": "object",
+            "properties": {
+                "deposit_required": {
+                    "type": "boolean"
+                },
+                "locale": {
+                    "type": "string"
+                },
+                "logo_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "rate_satang": {
+                    "type": "integer"
+                }
+            }
+        },
+        "httpresponse.ErrorDetail": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "retry_after": {
+                    "type": "integer"
+                }
+            }
+        },
+        "httpresponse.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/httpresponse.ErrorDetail"
+                }
+            }
+        }
+    }
+}

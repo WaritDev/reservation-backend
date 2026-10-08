@@ -1,4 +1,4 @@
-.PHONY: run serve dev build test test-acceptance sqlc clean docker-up docker-down migrate-up migrate-down migrate-status new-migration
+.PHONY: run serve dev build test test-acceptance sqlc swagger clean docker-up docker-down migrate-up migrate-down migrate-status new-migration
 
 run:
 	go run main.go
@@ -20,6 +20,9 @@ test-acceptance:
 
 sqlc:
 	sqlc generate
+
+swagger:
+	go run main.go swagger
 
 clean:
 	rm -rf bin/ tmp/ reservation.db

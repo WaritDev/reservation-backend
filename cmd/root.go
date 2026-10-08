@@ -31,4 +31,5 @@ func init() {
 	rootCmd.AddCommand(newMigrationCmd)
 	rootCmd.AddCommand(printConfigCmd)
 	rootCmd.AddCommand(generateSQLBuilderCmd)
+	rootCmd.AddCommand(swaggerCmd)
 }

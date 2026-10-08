@@ -14,6 +14,14 @@ func NewHandler(useCase healthcheck.UseCase) *Handler {
 	return &Handler{useCase: useCase}
 }
 
+// Check godoc
+// @Summary      System Health Check
+// @Description  Get health status of API service and database connectivity
+// @Tags         System
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Failure      503  {object}  map[string]interface{}
+// @Router       /health [get]
 func (h *Handler) Check(c *fiber.Ctx) error {
 	status, err := h.useCase.Check(c.Context())
 	if err != nil {

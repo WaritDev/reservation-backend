@@ -13,7 +13,12 @@ func NewHandler() *Handler {
 }
 
 // ListClosures handles GET /api/v1/staff/closures
-// Contract: { closures: [{ id, during_from, during_to, reason, created_at }] }
+// @Summary      List Emergency Closures
+// @Description  Returns list of operating schedule closures
+// @Tags         Staff Admin
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v1/staff/closures [get]
 func (h *Handler) ListClosures(c *fiber.Ctx) error {
 	return httpresponse.SendSuccess(c, fiber.StatusOK, fiber.Map{
 		"closures": []fiber.Map{
@@ -29,8 +34,13 @@ func (h *Handler) ListClosures(c *fiber.Ctx) error {
 }
 
 // CreateClosure handles POST /api/v1/staff/closures
-// Request: { during_from, during_to, reason }
-// Response: the closure
+// @Summary      Create Emergency Closure
+// @Description  Schedules an emergency closure period preventing bookings
+// @Tags         Staff Admin
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v1/staff/closures [post]
 func (h *Handler) CreateClosure(c *fiber.Ctx) error {
 	type createClosureReq struct {
 		DuringFrom string `json:"during_from"`
@@ -63,13 +73,23 @@ func (h *Handler) CreateClosure(c *fiber.Ctx) error {
 }
 
 // DeleteClosure handles DELETE /api/v1/staff/closures/:closure_id
-// Contract: 204
+// @Summary      Delete Emergency Closure
+// @Description  Removes an existing closure
+// @Tags         Staff Admin
+// @Param        closure_id  path      string  true  "Closure ID"
+// @Success      204         {string}  string  "No Content"
+// @Router       /api/v1/staff/closures/{closure_id} [delete]
 func (h *Handler) DeleteClosure(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // ListPeople handles GET /api/v1/staff/people
-// Contract: { people: [{ id, email, role, in_service }] }
+// @Summary      List Staff Members
+// @Description  Returns list of staff accounts and their permissions
+// @Tags         Staff Admin
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v1/staff/people [get]
 func (h *Handler) ListPeople(c *fiber.Ctx) error {
 	return httpresponse.SendSuccess(c, fiber.StatusOK, fiber.Map{
 		"people": []fiber.Map{
@@ -90,8 +110,13 @@ func (h *Handler) ListPeople(c *fiber.Ctx) error {
 }
 
 // CreatePerson handles POST /api/v1/staff/people
-// Request: { email, role }
-// Response: the person
+// @Summary      Create Staff Account
+// @Description  Provisions a new staff user
+// @Tags         Staff Admin
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Router       /api/v1/staff/people [post]
 func (h *Handler) CreatePerson(c *fiber.Ctx) error {
 	type createPersonReq struct {
 		Email string `json:"email"`
@@ -118,8 +143,14 @@ func (h *Handler) CreatePerson(c *fiber.Ctx) error {
 }
 
 // UpdatePerson handles PATCH /api/v1/staff/people/:user_id
-// Request: { in_service }
-// Response: the person
+// @Summary      Update Staff Account Status
+// @Description  Updates in_service or role of a staff member
+// @Tags         Staff Admin
+// @Accept       json
+// @Produce      json
+// @Param        user_id  path      string  true  "User ID"
+// @Success      200      {object}  map[string]interface{}
+// @Router       /api/v1/staff/people/{user_id} [patch]
 func (h *Handler) UpdatePerson(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {

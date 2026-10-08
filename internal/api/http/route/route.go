@@ -1,6 +1,7 @@
 package route
 
 import (
+	"os"
 	"strings"
 	"time"
 
@@ -12,7 +13,10 @@ import (
 	"reservation-backend/internal/stub"
 	"reservation-backend/internal/util/httpresponse"
 
+	_ "reservation-backend/docs"
+
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/swagger"
 )
 
 type Handlers struct {
@@ -72,12 +76,27 @@ func SetupRoutes(app *fiber.App, h *Handlers) {
 			"status":  "running",
 			"health":  "/health",
 			"api_v1":  "/api/v1",
+			"swagger": "/swagger",
 		})
 	})
 	app.Get("/favicon.ico", func(c *fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})
-	app.Static("/docs", "docs")
+	docsDir := "docs"
+	if _, err := os.Stat(docsDir); os.IsNotExist(err) {
+		if _, err := os.Stat("../docs"); err == nil {
+			docsDir = "../docs"
+		} else if _, err := os.Stat("../../docs"); err == nil {
+			docsDir = "../../docs"
+		}
+	}
+	app.Static("/docs", docsDir)
+
+	// Interactive Swagger UI
+	app.Get("/swagger", func(c *fiber.Ctx) error {
+		return c.Redirect("/swagger/index.html", fiber.StatusMovedPermanently)
+	})
+	app.Get("/swagger/*", swagger.HandlerDefault)
 
 	// Health check (outside /api/v1)
 	if h.Health != nil {
