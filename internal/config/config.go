@@ -4,70 +4,103 @@ import (
 	"os"
 
 	"github.com/joho/godotenv"
+	"gopkg.in/yaml.v3"
 )
 
 type AppConfig struct {
-	Name    string
-	Port    string
-	Env     string
-	Version string
+	Name    string `yaml:"name"`
+	Port    string `yaml:"port"`
+	Env     string `yaml:"env"`
+	Version string `yaml:"version"`
 }
 
 type DatabaseConfig struct {
-	Driver      string // "sqlite" or "postgres"
-	Host        string
-	Port        string
-	User        string
-	Password    string
-	DBName      string
-	SSLMode     string
-	SQLitePath  string
-	AutoMigrate bool
+	Driver      string `yaml:"driver"`
+	Host        string `yaml:"host"`
+	Port        string `yaml:"port"`
+	User        string `yaml:"user"`
+	Password    string `yaml:"password"`
+	DBName      string `yaml:"dbname"`
+	SSLMode     string `yaml:"sslmode"`
+	AutoMigrate bool   `yaml:"auto_migrate"`
 }
 
 type Config struct {
-	App      AppConfig
-	Database DatabaseConfig
+	App      AppConfig      `yaml:"app"`
+	Database DatabaseConfig `yaml:"database"`
 }
 
+// LoadConfig loads configuration from env.yaml, .env, and environment variables
 func LoadConfig() (*Config, error) {
-	// Load .env if it exists, ignore error if file not found
-	_ = godotenv.Load()
-
+	// 1. Defaults
 	cfg := &Config{
 		App: AppConfig{
-			Name:    getEnv("APP_NAME", "reservation-backend"),
-			Port:    getEnv("APP_PORT", "8081"),
-			Env:     getEnv("APP_ENV", "development"),
-			Version: getEnv("APP_VERSION", "1.0.0"),
+			Name:    "reservation-backend",
+			Port:    "8081",
+			Env:     "development",
+			Version: "1.0.0",
 		},
 		Database: DatabaseConfig{
-			Driver:      getEnv("DB_DRIVER", "sqlite"),
-			Host:        getEnv("DB_HOST", "localhost"),
-			Port:        getEnv("DB_PORT", "5432"),
-			User:        getEnv("DB_USER", "postgres"),
-			Password:    getEnv("DB_PASSWORD", "postgres"),
-			DBName:      getEnv("DB_NAME", "reservation_db"),
-			SSLMode:     getEnv("DB_SSLMODE", "disable"),
-			SQLitePath:  getEnv("DB_SQLITE_PATH", "reservation.db"),
-			AutoMigrate: getEnvAsBool("AUTO_MIGRATE", true),
+			Driver:      "postgres",
+			Host:        "localhost",
+			Port:        "5432",
+			User:        "postgres",
+			Password:    "postgrespassword",
+			DBName:      "reservation_db",
+			SSLMode:     "disable",
+			AutoMigrate: true,
 		},
+	}
+
+	// 2. Read env.yaml if present
+	if data, err := os.ReadFile("env.yaml"); err == nil {
+		_ = yaml.Unmarshal(data, cfg)
+	}
+
+	// 3. Load .env if present
+	_ = godotenv.Load()
+
+	// 4. Override with direct environment variables if set
+	if v := os.Getenv("APP_NAME"); v != "" {
+		cfg.App.Name = v
+	}
+	if v := os.Getenv("APP_PORT"); v != "" {
+		cfg.App.Port = v
+	}
+	if v := os.Getenv("PORT"); v != "" {
+		cfg.App.Port = v
+	}
+	if v := os.Getenv("APP_ENV"); v != "" {
+		cfg.App.Env = v
+	}
+	if v := os.Getenv("APP_VERSION"); v != "" {
+		cfg.App.Version = v
+	}
+
+	if v := os.Getenv("DB_DRIVER"); v != "" {
+		cfg.Database.Driver = v
+	}
+	if v := os.Getenv("DB_HOST"); v != "" {
+		cfg.Database.Host = v
+	}
+	if v := os.Getenv("DB_PORT"); v != "" {
+		cfg.Database.Port = v
+	}
+	if v := os.Getenv("DB_USER"); v != "" {
+		cfg.Database.User = v
+	}
+	if v := os.Getenv("DB_PASSWORD"); v != "" {
+		cfg.Database.Password = v
+	}
+	if v := os.Getenv("DB_NAME"); v != "" {
+		cfg.Database.DBName = v
+	}
+	if v := os.Getenv("DB_SSLMODE"); v != "" {
+		cfg.Database.SSLMode = v
+	}
+	if v := os.Getenv("AUTO_MIGRATE"); v != "" {
+		cfg.Database.AutoMigrate = v == "true" || v == "1" || v == "yes"
 	}
 
 	return cfg, nil
 }
-
-func getEnv(key, fallback string) string {
-	if value, exists := os.LookupEnv(key); exists && value != "" {
-		return value
-	}
-	return fallback
-}
-
-func getEnvAsBool(key string, fallback bool) bool {
-	if value, exists := os.LookupEnv(key); exists {
-		return value == "true" || value == "1" || value == "yes"
-	}
-	return fallback
-}
-

@@ -1,16 +1,28 @@
-.PHONY: run build test clean docker-up docker-down migrate-up migrate-down migrate-status
+.PHONY: run serve dev build test test-acceptance sqlc clean docker-up docker-down migrate-up migrate-down migrate-status new-migration
 
 run:
-	go run cmd/api/main.go
+	go run main.go
+
+serve:
+	go run main.go serve
+
+dev:
+	@which air > /dev/null 2>&1 && air || $(shell go env GOPATH)/bin/air
 
 build:
-	go build -o bin/api cmd/api/main.go
+	go build -o bin/api main.go
 
 test:
 	go test -v ./...
 
+test-acceptance:
+	go test -v ./test/...
+
+sqlc:
+	sqlc generate
+
 clean:
-	rm -rf bin/ reservation.db
+	rm -rf bin/ tmp/ reservation.db
 
 docker-up:
 	docker compose up -d
@@ -19,10 +31,13 @@ docker-down:
 	docker compose down
 
 migrate-up:
-	go run cmd/migrate/main.go up
+	go run main.go migrate up
 
 migrate-down:
-	go run cmd/migrate/main.go down
+	go run main.go migrate down
 
 migrate-status:
-	go run cmd/migrate/main.go status
+	go run main.go migrate status
+
+new-migration:
+	@read -p "Enter migration name: " name; go run main.go new-migration $$name

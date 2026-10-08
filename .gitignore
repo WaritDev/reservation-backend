@@ -21,3 +21,10 @@ bin/
 .DS_Store
 .idea/
 .vscode/
+
+# Local directive documentation
+AGENTS.md
+
+# Air live reload temporary directory & logs
+tmp/
+*.log
