@@ -1,13 +1,13 @@
 package middleware
 
 import (
-	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 )
 
-// Logger logs each request with status, latency, and req_id
+// Logger logs each request with structured attributes using slog
 func Logger() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		start := time.Now()
@@ -16,15 +16,13 @@ func Logger() fiber.Handler {
 
 		reqID, _ := c.Locals(LocalsRequestID).(string)
 		status := c.Response().StatusCode()
-		timestamp := time.Now().Format("2006-01-02 15:04:05")
 
-		fmt.Printf("[%s] %d - %v %s %s (req_id: %s)\n",
-			timestamp,
-			status,
-			latency,
-			c.Method(),
-			c.OriginalURL(),
-			reqID,
+		slog.Info("HTTP request",
+			slog.Int("status", status),
+			slog.Duration("latency", latency),
+			slog.String("method", c.Method()),
+			slog.String("path", c.OriginalURL()),
+			slog.String("req_id", reqID),
 		)
 
 		return err

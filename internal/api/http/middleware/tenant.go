@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"encoding/json"
 	"strings"
 
 	"reservation-backend/internal/util/httpresponse"
@@ -20,9 +21,14 @@ func RejectShopID() fiber.Handler {
 		if strings.HasPrefix(c.Get("Content-Type"), "application/json") {
 			body := c.Body()
 			if len(body) > 0 {
-				bodyStr := string(body)
-				if strings.Contains(bodyStr, `"shop_id"`) || strings.Contains(bodyStr, `"shop"`) {
-					return httpresponse.SendError(c, fiber.StatusBadRequest, "BAD_REQUEST", "shop identifier is not permitted in request body")
+				var topLevel map[string]json.RawMessage
+				if err := json.Unmarshal(body, &topLevel); err == nil {
+					if _, hasID := topLevel["shop_id"]; hasID {
+						return httpresponse.SendError(c, fiber.StatusBadRequest, "BAD_REQUEST", "shop identifier is not permitted in request body")
+					}
+					if _, hasShop := topLevel["shop"]; hasShop {
+						return httpresponse.SendError(c, fiber.StatusBadRequest, "BAD_REQUEST", "shop identifier is not permitted in request body")
+					}
 				}
 			}
 		}

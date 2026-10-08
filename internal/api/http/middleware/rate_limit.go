@@ -17,6 +17,7 @@ type InMemoryRateLimiter struct {
 	window     time.Duration
 	retryAfter int
 	hits       map[string][]time.Time
+	lastSweep  time.Time
 }
 
 // NewInMemoryRateLimiter creates an in-process rate limiter
@@ -32,6 +33,7 @@ func NewInMemoryRateLimiter(maxHits int, window time.Duration) *InMemoryRateLimi
 		window:     window,
 		retryAfter: int(window.Seconds()),
 		hits:       make(map[string][]time.Time),
+		lastSweep:  time.Now(),
 	}
 }
 
@@ -49,7 +51,26 @@ func (r *InMemoryRateLimiter) Limit() fiber.Handler {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 
-		// Prune timestamps older than window
+		// Periodic sweep of stale IP keys to prevent memory leak
+		if now.Sub(r.lastSweep) > r.window {
+			cutoffAll := now.Add(-r.window)
+			for k, timestamps := range r.hits {
+				var active []time.Time
+				for _, t := range timestamps {
+					if t.After(cutoffAll) {
+						active = append(active, t)
+					}
+				}
+				if len(active) == 0 {
+					delete(r.hits, k)
+				} else {
+					r.hits[k] = active
+				}
+			}
+			r.lastSweep = now
+		}
+
+		// Prune timestamps older than window for current IP
 		cutoff := now.Add(-r.window)
 		var valid []time.Time
 		for _, t := range r.hits[ip] {

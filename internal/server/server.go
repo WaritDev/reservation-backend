@@ -78,15 +78,16 @@ func (s *Server) Start() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
+		if err := s.App.ShutdownWithContext(ctx); err != nil {
+			log.Printf("[Shutdown] Server forced to shutdown: %v", err)
+			return err
+		}
+
 		if s.Deps.DB != nil {
 			log.Println("[Database] Closing connection pool...")
 			_ = s.Deps.DB.Close()
 		}
 
-		if err := s.App.ShutdownWithContext(ctx); err != nil {
-			log.Printf("[Shutdown] Server forced to shutdown: %v", err)
-			return err
-		}
 		log.Println("[Shutdown] Server gracefully stopped.")
 		return nil
 	}

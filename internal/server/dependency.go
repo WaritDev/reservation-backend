@@ -11,6 +11,7 @@ import (
 	"reservation-backend/internal/api/http/handler/staff"
 	"reservation-backend/internal/api/http/route"
 	"reservation-backend/internal/config"
+	"reservation-backend/internal/domain/repository"
 	infraDB "reservation-backend/internal/infra/db"
 	healthRepo "reservation-backend/internal/infra/db/repository/healthcheck"
 	resRepo "reservation-backend/internal/infra/db/repository/reservation"
@@ -19,9 +20,10 @@ import (
 
 // Dependencies holds initialized app dependencies
 type Dependencies struct {
-	Config   *config.Config
-	DB       *sql.DB
-	Handlers *route.Handlers
+	Config          *config.Config
+	DB              *sql.DB
+	ReservationRepo repository.ReservationRepository
+	Handlers        *route.Handlers
 }
 
 // BuildDependencies creates and wires all application dependencies
@@ -35,7 +37,7 @@ func BuildDependencies(cfg *config.Config, startTime time.Time) *Dependencies {
 
 	// 2. Repositories
 	hRepo := healthRepo.NewHealthRepository(db)
-	_ = resRepo.NewReservationRepository(db)
+	resRepository := resRepo.NewReservationRepository(db)
 
 	// 3. Use Cases
 	hUseCase := healthUC.New(hRepo, cfg, startTime)
@@ -49,8 +51,9 @@ func BuildDependencies(cfg *config.Config, startTime time.Time) *Dependencies {
 	}
 
 	return &Dependencies{
-		Config:   cfg,
-		DB:       db,
-		Handlers: handlers,
+		Config:          cfg,
+		DB:              db,
+		ReservationRepo: resRepository,
+		Handlers:        handlers,
 	}
 }

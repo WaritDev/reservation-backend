@@ -8,7 +8,7 @@ WHERE r.shop_id = current_setting('app.current_shop_id')::uuid
   AND NOT EXISTS (
     SELECT 1 FROM reservations res
     WHERE res.room_id = r.id
-      AND res.slot_range && tsrange($2, $3 + (rt.turnaround_minutes || ' minutes')::interval, '[)')
+      AND res.slot_range && tsrange(sqlc.arg(start_time)::timestamptz, sqlc.arg(end_time)::timestamptz + (rt.turnaround_minutes || ' minutes')::interval, '[)')
       AND res.status IN ('locked', 'confirmed', 'in_session')
   )
 ORDER BY r.sort_order ASC

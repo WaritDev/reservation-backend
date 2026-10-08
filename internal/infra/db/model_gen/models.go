@@ -9,7 +9,21 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/sqlc-dev/pqtype"
 )
+
+type AuditLog struct {
+	ID        uuid.UUID             `json:"id"`
+	ShopID    uuid.UUID             `json:"shop_id"`
+	Record    string                `json:"record"`
+	RecordID  uuid.UUID             `json:"record_id"`
+	Actor     string                `json:"actor"`
+	Action    string                `json:"action"`
+	Before    pqtype.NullRawMessage `json:"before"`
+	After     pqtype.NullRawMessage `json:"after"`
+	Source    sql.NullString        `json:"source"`
+	CreatedAt time.Time             `json:"created_at"`
+}
 
 type Customer struct {
 	ID         uuid.UUID      `json:"id"`

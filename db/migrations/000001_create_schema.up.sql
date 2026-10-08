@@ -65,4 +65,4 @@ CREATE TABLE reservations (
 ALTER TABLE reservations ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON reservations;
 CREATE POLICY tenant_isolation ON reservations
-    FOR ALL USING (shop_id = current_setting('app.current_shop_id', true)::uuid);
+    FOR ALL USING (shop_id = NULLIF(current_setting('app.current_shop_id', true), '')::uuid);

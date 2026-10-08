@@ -11,10 +11,12 @@ import (
 // ConfigureServerMiddleware sets up global Fiber middlewares
 func ConfigureServerMiddleware(app *fiber.App) {
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "*",
+		AllowOriginsFunc: func(origin string) bool {
+			return true
+		},
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Request-Id",
 		AllowMethods:     "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-		AllowCredentials: false,
+		AllowCredentials: true,
 	}))
 
 	app.Use(recover.New(recover.Config{

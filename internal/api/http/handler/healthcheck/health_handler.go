@@ -23,7 +23,7 @@ func NewHandler(useCase healthcheck.UseCase) *Handler {
 // @Failure      503  {object}  map[string]interface{}
 // @Router       /health [get]
 func (h *Handler) Check(c *fiber.Ctx) error {
-	status, err := h.useCase.Check(c.Context())
+	status, err := h.useCase.Check(c.UserContext())
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"status":  "error",

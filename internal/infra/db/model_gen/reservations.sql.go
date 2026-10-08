@@ -22,7 +22,7 @@ WHERE r.shop_id = current_setting('app.current_shop_id')::uuid
   AND NOT EXISTS (
     SELECT 1 FROM reservations res
     WHERE res.room_id = r.id
-      AND res.slot_range && tsrange($2, $3 + (rt.turnaround_minutes || ' minutes')::interval, '[)')
+      AND res.slot_range && tsrange($2::timestamptz, $3::timestamptz + (rt.turnaround_minutes || ' minutes')::interval, '[)')
       AND res.status IN ('locked', 'confirmed', 'in_session')
   )
 ORDER BY r.sort_order ASC
@@ -31,13 +31,13 @@ LIMIT 1
 `
 
 type AllocateRoomParams struct {
-	RoomTypeID        uuid.UUID   `json:"room_type_id"`
-	Tsrange           interface{} `json:"tsrange"`
-	TurnaroundMinutes int32       `json:"turnaround_minutes"`
+	RoomTypeID uuid.UUID `json:"room_type_id"`
+	StartTime  time.Time `json:"start_time"`
+	EndTime    time.Time `json:"end_time"`
 }
 
 func (q *Queries) AllocateRoom(ctx context.Context, arg AllocateRoomParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, allocateRoom, arg.RoomTypeID, arg.Tsrange, arg.TurnaroundMinutes)
+	row := q.db.QueryRowContext(ctx, allocateRoom, arg.RoomTypeID, arg.StartTime, arg.EndTime)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err

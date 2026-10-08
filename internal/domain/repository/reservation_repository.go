@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"reservation-backend/internal/domain/entity"
@@ -9,6 +10,7 @@ import (
 
 // ReservationRepository defines persistence operations for reservations
 type ReservationRepository interface {
+	WithTx(tx *sql.Tx) ReservationRepository
 	AllocateRoom(ctx context.Context, roomTypeID string, startTime, endTime time.Time) (string, error)
 	CreateReservation(ctx context.Context, res *entity.Reservation) (*entity.Reservation, error)
 	GetReservationByID(ctx context.Context, id string) (*entity.Reservation, error)

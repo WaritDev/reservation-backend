@@ -32,6 +32,16 @@ func NewReservationRepository(db *sql.DB) repository.ReservationRepository {
 	}
 }
 
+func (r *reservationRepository) WithTx(tx *sql.Tx) repository.ReservationRepository {
+	if tx == nil || r.queries == nil {
+		return r
+	}
+	return &reservationRepository{
+		db:      r.db,
+		queries: r.queries.WithTx(tx),
+	}
+}
+
 func (r *reservationRepository) AllocateRoom(ctx context.Context, roomTypeID string, startTime, endTime time.Time) (string, error) {
 	if r.queries == nil {
 		return "", errs.ErrDatabaseUnavailable
@@ -42,11 +52,10 @@ func (r *reservationRepository) AllocateRoom(ctx context.Context, roomTypeID str
 		return "", fmt.Errorf("%w: invalid room_type_id", errs.ErrInvalidInput)
 	}
 
-	tsRange := fmt.Sprintf("[%s, %s)", startTime.Format(time.RFC3339), endTime.Format(time.RFC3339))
 	roomUUID, err := r.queries.AllocateRoom(ctx, model_gen.AllocateRoomParams{
-		RoomTypeID:        rtUUID,
-		Tsrange:           tsRange,
-		TurnaroundMinutes: 15,
+		RoomTypeID: rtUUID,
+		StartTime:  startTime,
+		EndTime:    endTime,
 	})
 	if err != nil {
 		if strings.Contains(err.Error(), "no rows in result set") || strings.Contains(err.Error(), "23P01") {
