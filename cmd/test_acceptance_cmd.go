@@ -359,6 +359,17 @@ var scenarioRegistry = map[string]ScenarioMeta{
 		Title:      "Interactive Feedback: Giscus GitHub Discussions embedded into Swagger UI",
 		Order:      201,
 	},
+
+	// =========================================================================
+	// PostgreSQL Database Schema & Operational Queries
+	// =========================================================================
+	"TestKaraokeRoomFinalSchemaAndOperations": {
+		Domain:     "POSTGRESQL DATABASE & OPERATIONAL QUERIES",
+		Section:    "Karaoke Room Core Queries",
+		ScenarioID: "DB-1",
+		Title:      "Operating Hours, Free Room Check, Booking & Cancellation Workflow",
+		Order:      300,
+	},
 }
 
 type TestResult struct {
@@ -475,6 +486,7 @@ func runPresentationAcceptanceTests() {
 	domainOrder := []string{
 		"ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
 		"ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
+		"POSTGRESQL DATABASE & OPERATIONAL QUERIES",
 		"API DOCUMENTATION & TEAM COLLABORATION",
 		"OTHER VERIFICATIONS",
 	}

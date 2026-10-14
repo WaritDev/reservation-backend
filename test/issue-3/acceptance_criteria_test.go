@@ -3,7 +3,6 @@ package issue_3_test
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	"reservation-backend/internal/audit"
-	infraDB "reservation-backend/internal/infra/db"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -356,19 +354,31 @@ func TestAC3_2_HelperRunsInCallerTransactionRollbackLeavesNoEntry(t *testing.T) 
 	defer cancel()
 
 	resID := uuid.New().String()
-	startTime := time.Date(2026, 11, 1, 14, 0, 0, 0, time.FixedZone("ICT", 7*3600))
-	endTime := startTime.Add(time.Hour)
+	custID := uuid.New().String()
+	timeSlotID := uuid.New().String()
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO customers (id, line_user_id, full_name, phone)
+		VALUES ($1, 'line_user_rollback', 'Rollback Customer', '0812345678');
+	`, custID)
+	require.NoError(t, err)
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO time_slots (id, start_time, end_time)
+		VALUES ($1, '14:00:00', '15:00:00');
+	`, timeSlotID)
+	require.NoError(t, err)
+
+	reservationDate := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 
 	// Transaction that rolls back
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 
-	_ = infraDB.SetTenantContext(ctx, tx, shopID)
-	slotRange := fmt.Sprintf("[%s, %s)", startTime.Format(time.RFC3339), endTime.Format(time.RFC3339))
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO reservations (id, shop_id, room_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang)
-		VALUES ($1, $2, $3, 'confirmed', $4::tsrange, $5, $6, 0);
-	`, resID, shopID, roomID, slotRange, startTime, endTime)
+		INSERT INTO reservations (id, customer_id, room_id, time_slot_id, reservation_date, status, total_price)
+		VALUES ($1, $2, $3, $4, $5, 'CONFIRMED', 20000);
+	`, resID, custID, roomID, timeSlotID, reservationDate)
 	require.NoError(t, err)
 
 	_, err = audit.Append(ctx, tx, audit.Params{
@@ -409,17 +419,27 @@ func TestAC4_1_DeletingReservationLeavesAuditEntriesInPlace(t *testing.T) {
 	defer cancel()
 
 	resID := uuid.New().String()
-	startTime := time.Date(2026, 11, 3, 18, 0, 0, 0, time.FixedZone("ICT", 7*3600))
-	endTime := startTime.Add(time.Hour)
+	custID := uuid.New().String()
+	timeSlotID := uuid.New().String()
 
-	_, err := db.ExecContext(ctx, fmt.Sprintf("SET LOCAL app.current_shop_id = '%s';", shopID))
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO customers (id, line_user_id, full_name, phone)
+		VALUES ($1, 'line_user_test', 'Test Customer', '0812345678');
+	`, custID)
 	require.NoError(t, err)
 
-	slotRange := fmt.Sprintf("[%s, %s)", startTime.Format(time.RFC3339), endTime.Format(time.RFC3339))
 	_, err = db.ExecContext(ctx, `
-		INSERT INTO reservations (id, shop_id, room_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang)
-		VALUES ($1, $2, $3, 'confirmed', $4::tsrange, $5, $6, 0);
-	`, resID, shopID, roomID, slotRange, startTime, endTime)
+		INSERT INTO time_slots (id, start_time, end_time)
+		VALUES ($1, '18:00:00', '19:00:00');
+	`, timeSlotID)
+	require.NoError(t, err)
+
+	reservationDate := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO reservations (id, customer_id, room_id, time_slot_id, reservation_date, status, total_price)
+		VALUES ($1, $2, $3, $4, $5, 'CONFIRMED', 20000);
+	`, resID, custID, roomID, timeSlotID, reservationDate)
 	require.NoError(t, err)
 
 	// Add audit entry
