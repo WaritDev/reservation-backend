@@ -10,12 +10,10 @@ type Shop struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Customer represents a line or walk-in customer
+// Customer represents customer record
 type Customer struct {
-	ID         string    `json:"id"`
-	ShopID     string    `json:"shop_id"`
-	LineUserID *string   `json:"line_user_id,omitempty"`
-	Name       string    `json:"name"`
-	Phone      *string   `json:"phone,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID         string  `json:"id"`
+	LineUserID string  `json:"line_user_id"`
+	FullName   string  `json:"full_name"`
+	Phone      *string `json:"phone,omitempty"`
 }

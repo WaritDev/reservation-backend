@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
 	"reservation-backend/internal/domain/entity"
@@ -42,28 +41,34 @@ func (r *reservationRepository) WithTx(tx *sql.Tx) repository.ReservationReposit
 	}
 }
 
-func (r *reservationRepository) AllocateRoom(ctx context.Context, roomTypeID string, startTime, endTime time.Time) (string, error) {
+func (r *reservationRepository) GetFreeRooms(ctx context.Context, reservationDate time.Time, timeSlotID string) ([]repository.FreeRoomResult, error) {
 	if r.queries == nil {
-		return "", errs.ErrDatabaseUnavailable
+		return nil, errs.ErrDatabaseUnavailable
 	}
 
-	rtUUID, err := uuid.Parse(roomTypeID)
+	slotUUID, err := uuid.Parse(timeSlotID)
 	if err != nil {
-		return "", fmt.Errorf("%w: invalid room_type_id", errs.ErrInvalidInput)
+		return nil, fmt.Errorf("%w: invalid time_slot_id", errs.ErrInvalidInput)
 	}
 
-	roomUUID, err := r.queries.AllocateRoom(ctx, model_gen.AllocateRoomParams{
-		RoomTypeID: rtUUID,
-		StartTime:  startTime,
-		EndTime:    endTime,
+	rows, err := r.queries.GetFreeRoomsForSlot(ctx, model_gen.GetFreeRoomsForSlotParams{
+		ReservationDate: reservationDate,
+		TimeSlotID:      slotUUID,
 	})
 	if err != nil {
-		if strings.Contains(err.Error(), "no rows in result set") || strings.Contains(err.Error(), "23P01") {
-			return "", errs.ErrSlotUnavailable
-		}
-		return "", err
+		return nil, err
 	}
-	return roomUUID.String(), nil
+
+	result := make([]repository.FreeRoomResult, len(rows))
+	for i, row := range rows {
+		result[i] = repository.FreeRoomResult{
+			RoomID:     row.RoomID.String(),
+			RoomNumber: row.RoomNumber,
+			Capacity:   int(row.Capacity),
+			HourlyRate: int(row.HourlyRate),
+		}
+	}
+	return result, nil
 }
 
 func (r *reservationRepository) CreateReservation(ctx context.Context, res *entity.Reservation) (*entity.Reservation, error) {
@@ -71,44 +76,53 @@ func (r *reservationRepository) CreateReservation(ctx context.Context, res *enti
 		return nil, errs.ErrDatabaseUnavailable
 	}
 
-	shopUUID, err := uuid.Parse(res.ShopID)
+	custUUID, err := uuid.Parse(res.CustomerID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: invalid shop_id", errs.ErrInvalidInput)
+		return nil, fmt.Errorf("%w: invalid customer_id", errs.ErrInvalidInput)
 	}
 	roomUUID, err := uuid.Parse(res.RoomID)
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid room_id", errs.ErrInvalidInput)
 	}
+	slotUUID, err := uuid.Parse(res.TimeSlotID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid time_slot_id", errs.ErrInvalidInput)
+	}
 
-	var custUUID uuid.NullUUID
-	if res.CustomerID != nil && *res.CustomerID != "" {
-		if u, err := uuid.Parse(*res.CustomerID); err == nil {
-			custUUID = uuid.NullUUID{UUID: u, Valid: true}
+	var staffUUID uuid.NullUUID
+	if res.StaffID != nil && *res.StaffID != "" {
+		if u, err := uuid.Parse(*res.StaffID); err == nil {
+			staffUUID = uuid.NullUUID{UUID: u, Valid: true}
 		}
 	}
 
-	tsRange := fmt.Sprintf("[%s, %s)", res.BookedStartTime.Format(time.RFC3339), res.BookedEndTime.Format(time.RFC3339))
+	var origResUUID uuid.NullUUID
+	if res.OriginalReservationID != nil && *res.OriginalReservationID != "" {
+		if u, err := uuid.Parse(*res.OriginalReservationID); err == nil {
+			origResUUID = uuid.NullUUID{UUID: u, Valid: true}
+		}
+	}
+
+	statusStr := string(res.Status)
+	if statusStr == "" {
+		statusStr = string(entity.StatusConfirmed)
+	}
 
 	row, err := r.queries.CreateReservation(ctx, model_gen.CreateReservationParams{
-		ShopID:              shopUUID,
-		RoomID:              roomUUID,
-		CustomerID:          custUUID,
-		Status:              string(res.Status),
-		SlotRange:           tsRange,
-		BookedStartTime:     res.BookedStartTime,
-		BookedEndTime:       res.BookedEndTime,
-		DepositAmountSatang: int32(res.DepositAmountSatang),
+		CustomerID:            custUUID,
+		StaffID:               staffUUID,
+		RoomID:                roomUUID,
+		TimeSlotID:            slotUUID,
+		ReservationDate:       res.ReservationDate,
+		Status:                sql.NullString{String: statusStr, Valid: true},
+		TotalPrice:            int32(res.TotalPrice),
+		OriginalReservationID: origResUUID,
 	})
 	if err != nil {
-		// PostgreSQL exclusion constraint 23P01 mapping per FR-28, FR-64
-		if strings.Contains(err.Error(), "23P01") || strings.Contains(err.Error(), "no_overlapping_reservations") {
-			return nil, errs.ErrSlotUnavailable
-		}
 		return nil, err
 	}
 
 	res.ID = row.ID.String()
-	res.CreatedAt = row.CreatedAt
 	return res, nil
 }
 
@@ -130,23 +144,7 @@ func (r *reservationRepository) GetReservationByID(ctx context.Context, id strin
 		return nil, err
 	}
 
-	var custID *string
-	if row.CustomerID.Valid {
-		s := row.CustomerID.UUID.String()
-		custID = &s
-	}
-
-	return &entity.Reservation{
-		ID:                  row.ID.String(),
-		ShopID:              row.ShopID.String(),
-		RoomID:              row.RoomID.String(),
-		CustomerID:          custID,
-		Status:              entity.ReservationStatus(row.Status),
-		BookedStartTime:     row.BookedStartTime,
-		BookedEndTime:       row.BookedEndTime,
-		DepositAmountSatang: int(row.DepositAmountSatang),
-		CreatedAt:           row.CreatedAt,
-	}, nil
+	return toEntityReservation(row), nil
 }
 
 func (r *reservationRepository) ListReservations(ctx context.Context) ([]entity.Reservation, error) {
@@ -154,29 +152,31 @@ func (r *reservationRepository) ListReservations(ctx context.Context) ([]entity.
 		return nil, errs.ErrDatabaseUnavailable
 	}
 
-	rows, err := r.queries.ListReservationsByShop(ctx)
+	rows, err := r.queries.ListReservations(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	result := make([]entity.Reservation, len(rows))
 	for i, row := range rows {
-		var custID *string
-		if row.CustomerID.Valid {
-			s := row.CustomerID.UUID.String()
-			custID = &s
-		}
-		result[i] = entity.Reservation{
-			ID:                  row.ID.String(),
-			ShopID:              row.ShopID.String(),
-			RoomID:              row.RoomID.String(),
-			CustomerID:          custID,
-			Status:              entity.ReservationStatus(row.Status),
-			BookedStartTime:     row.BookedStartTime,
-			BookedEndTime:       row.BookedEndTime,
-			DepositAmountSatang: int(row.DepositAmountSatang),
-			CreatedAt:           row.CreatedAt,
-		}
+		result[i] = *toEntityReservation(row)
+	}
+	return result, nil
+}
+
+func (r *reservationRepository) ListReservationsByDate(ctx context.Context, reservationDate time.Time) ([]entity.Reservation, error) {
+	if r.queries == nil {
+		return nil, errs.ErrDatabaseUnavailable
+	}
+
+	rows, err := r.queries.ListReservationsByDate(ctx, reservationDate)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]entity.Reservation, len(rows))
+	for i, row := range rows {
+		result[i] = *toEntityReservation(row)
 	}
 	return result, nil
 }
@@ -193,7 +193,7 @@ func (r *reservationRepository) UpdateStatus(ctx context.Context, id string, sta
 
 	row, err := r.queries.UpdateReservationStatus(ctx, model_gen.UpdateReservationStatusParams{
 		ID:     u,
-		Status: string(status),
+		Status: sql.NullString{String: string(status), Valid: true},
 	})
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -202,21 +202,108 @@ func (r *reservationRepository) UpdateStatus(ctx context.Context, id string, sta
 		return nil, err
 	}
 
-	var custID *string
-	if row.CustomerID.Valid {
-		s := row.CustomerID.UUID.String()
-		custID = &s
+	return toEntityReservation(row), nil
+}
+
+func (r *reservationRepository) CancelAndRebook(ctx context.Context, originalReservationID string, newRes *entity.Reservation) (*entity.Reservation, error) {
+	if r.db == nil || r.queries == nil {
+		return nil, errs.ErrDatabaseUnavailable
+	}
+
+	origUUID, err := uuid.Parse(originalReservationID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid original_reservation_id", errs.ErrInvalidInput)
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	q := r.queries.WithTx(tx)
+
+	// Step 1: Cancel the original reservation
+	if _, err := q.CancelReservation(ctx, origUUID); err != nil {
+		return nil, err
+	}
+
+	// Step 2: Create the new reservation with reference to the cancelled one
+	custUUID, err := uuid.Parse(newRes.CustomerID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid customer_id", errs.ErrInvalidInput)
+	}
+	roomUUID, err := uuid.Parse(newRes.RoomID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid room_id", errs.ErrInvalidInput)
+	}
+	slotUUID, err := uuid.Parse(newRes.TimeSlotID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid time_slot_id", errs.ErrInvalidInput)
+	}
+
+	var staffUUID uuid.NullUUID
+	if newRes.StaffID != nil && *newRes.StaffID != "" {
+		if u, err := uuid.Parse(*newRes.StaffID); err == nil {
+			staffUUID = uuid.NullUUID{UUID: u, Valid: true}
+		}
+	}
+
+	statusStr := string(newRes.Status)
+	if statusStr == "" {
+		statusStr = string(entity.StatusConfirmed)
+	}
+
+	row, err := q.CreateReservation(ctx, model_gen.CreateReservationParams{
+		CustomerID:            custUUID,
+		StaffID:               staffUUID,
+		RoomID:                roomUUID,
+		TimeSlotID:            slotUUID,
+		ReservationDate:       newRes.ReservationDate,
+		Status:                sql.NullString{String: statusStr, Valid: true},
+		TotalPrice:            int32(newRes.TotalPrice),
+		OriginalReservationID: uuid.NullUUID{UUID: origUUID, Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+
+	newRes.ID = row.ID.String()
+	newRes.OriginalReservationID = &originalReservationID
+	return newRes, nil
+}
+
+func toEntityReservation(row model_gen.Reservation) *entity.Reservation {
+	var staffID *string
+	if row.StaffID.Valid {
+		s := row.StaffID.UUID.String()
+		staffID = &s
+	}
+
+	var origResID *string
+	if row.OriginalReservationID.Valid {
+		s := row.OriginalReservationID.UUID.String()
+		origResID = &s
+	}
+
+	status := entity.StatusConfirmed
+	if row.Status.Valid {
+		status = entity.ReservationStatus(row.Status.String)
 	}
 
 	return &entity.Reservation{
-		ID:                  row.ID.String(),
-		ShopID:              row.ShopID.String(),
-		RoomID:              row.RoomID.String(),
-		CustomerID:          custID,
-		Status:              entity.ReservationStatus(row.Status),
-		BookedStartTime:     row.BookedStartTime,
-		BookedEndTime:       row.BookedEndTime,
-		DepositAmountSatang: int(row.DepositAmountSatang),
-		CreatedAt:           row.CreatedAt,
-	}, nil
+		ID:                    row.ID.String(),
+		CustomerID:            row.CustomerID.String(),
+		StaffID:               staffID,
+		RoomID:                row.RoomID.String(),
+		TimeSlotID:            row.TimeSlotID.String(),
+		ReservationDate:       row.ReservationDate,
+		Status:                status,
+		TotalPrice:            int(row.TotalPrice),
+		OriginalReservationID: origResID,
+	}
 }

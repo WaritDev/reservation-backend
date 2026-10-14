@@ -6,45 +6,62 @@ import "time"
 type ReservationStatus string
 
 const (
-	StatusLocked    ReservationStatus = "locked"
-	StatusConfirmed ReservationStatus = "confirmed"
-	StatusInSession ReservationStatus = "in_session"
-	StatusComplete  ReservationStatus = "complete"
-	StatusCancelled ReservationStatus = "cancelled"
+	StatusPending   ReservationStatus = "PENDING"
+	StatusConfirmed ReservationStatus = "CONFIRMED"
+	StatusCheckedIn ReservationStatus = "CHECKED_IN"
+	StatusCompleted ReservationStatus = "COMPLETED"
+	StatusCancelled ReservationStatus = "CANCELLED"
 )
 
 // Reservation represents a room reservation entity
 type Reservation struct {
-	ID                  string            `json:"id"`
-	ShopID              string            `json:"shop_id"`
-	RoomID              string            `json:"room_id"`
-	CustomerID          *string           `json:"customer_id,omitempty"`
-	Status              ReservationStatus `json:"status"`
-	SlotRange           string            `json:"slot_range"`
-	BookedStartTime     time.Time         `json:"booked_start_time"`
-	BookedEndTime       time.Time         `json:"booked_end_time"`
-	DepositAmountSatang int               `json:"deposit_amount_satang"`
-	CreatedAt           time.Time         `json:"created_at"`
+	ID                    string            `json:"id"`
+	CustomerID            string            `json:"customer_id"`
+	StaffID               *string           `json:"staff_id,omitempty"`
+	RoomID                string            `json:"room_id"`
+	TimeSlotID            string            `json:"time_slot_id"`
+	ReservationDate       time.Time         `json:"reservation_date"`
+	Status                ReservationStatus `json:"status"`
+	TotalPrice            int               `json:"total_price"`
+	OriginalReservationID *string           `json:"original_reservation_id,omitempty"`
 }
 
 // Room represents physical room
 type Room struct {
-	ID         string    `json:"id"`
-	ShopID     string    `json:"shop_id"`
-	RoomTypeID string    `json:"room_type_id"`
-	Name       string    `json:"name"`
-	SortOrder  int       `json:"sort_order"`
-	IsActive   bool      `json:"is_active"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID         string `json:"id"`
+	RoomTypeID string `json:"room_type_id"`
+	RoomNumber string `json:"room_number"`
+	Status     string `json:"status"`
 }
 
 // RoomType represents room tier / category
 type RoomType struct {
-	ID                string    `json:"id"`
-	ShopID            string    `json:"shop_id"`
-	Name              string    `json:"name"`
-	Capacity          int       `json:"capacity"`
-	TurnaroundMinutes int       `json:"turnaround_minutes"`
-	HourlyRateSatang  int       `json:"hourly_rate_satang"`
-	CreatedAt         time.Time `json:"created_at"`
+	ID         string `json:"id"`
+	Capacity   int    `json:"capacity"`
+	HourlyRate int    `json:"hourly_rate"`
+}
+
+// TimeSlot represents a time slot
+type TimeSlot struct {
+	ID        string    `json:"id"`
+	StartTime time.Time `json:"start_time"`
+	EndTime   time.Time `json:"end_time"`
+}
+
+// OperatingHour represents daily operating hours
+type OperatingHour struct {
+	ID        string     `json:"id"`
+	DayOfWeek int        `json:"day_of_week"`
+	OpenTime  *time.Time `json:"open_time,omitempty"`
+	CloseTime *time.Time `json:"close_time,omitempty"`
+	IsClosed  bool       `json:"is_closed"`
+}
+
+// Staff represents staff member
+type Staff struct {
+	ID           string `json:"id"`
+	GoogleUserID string `json:"google_user_id"`
+	Email        string `json:"email"`
+	FullName     string `json:"full_name"`
+	Role         string `json:"role"`
 }
