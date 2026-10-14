@@ -10,3 +10,12 @@ sql:
         sql_package: "database/sql"
         emit_json_tags: true
         emit_interface: true
+        overrides:
+          - column: "operating_hours.open_time"
+            go_type: "database/sql.NullString"
+          - column: "operating_hours.close_time"
+            go_type: "database/sql.NullString"
+          - column: "time_slots.start_time"
+            go_type: "string"
+          - column: "time_slots.end_time"
+            go_type: "string"

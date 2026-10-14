@@ -9,67 +9,67 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/sqlc-dev/pqtype"
 )
 
 type AuditLog struct {
-	ID        uuid.UUID             `json:"id"`
-	ShopID    uuid.UUID             `json:"shop_id"`
-	Record    string                `json:"record"`
-	RecordID  uuid.UUID             `json:"record_id"`
-	Actor     string                `json:"actor"`
-	Action    string                `json:"action"`
-	Before    pqtype.NullRawMessage `json:"before"`
-	After     pqtype.NullRawMessage `json:"after"`
-	Source    sql.NullString        `json:"source"`
-	CreatedAt time.Time             `json:"created_at"`
+	ID           uuid.UUID      `json:"id"`
+	UserID       uuid.NullUUID  `json:"user_id"`
+	UserType     sql.NullString `json:"user_type"`
+	Action       string         `json:"action"`
+	TargetEntity string         `json:"target_entity"`
+	TargetID     uuid.UUID      `json:"target_id"`
 }
 
 type Customer struct {
 	ID         uuid.UUID      `json:"id"`
-	ShopID     uuid.UUID      `json:"shop_id"`
-	LineUserID sql.NullString `json:"line_user_id"`
-	Name       string         `json:"name"`
+	LineUserID string         `json:"line_user_id"`
+	FullName   string         `json:"full_name"`
 	Phone      sql.NullString `json:"phone"`
-	CreatedAt  time.Time      `json:"created_at"`
+}
+
+type OperatingHour struct {
+	ID        uuid.UUID      `json:"id"`
+	DayOfWeek int32          `json:"day_of_week"`
+	OpenTime  sql.NullString `json:"open_time"`
+	CloseTime sql.NullString `json:"close_time"`
+	IsClosed  bool           `json:"is_closed"`
 }
 
 type Reservation struct {
-	ID                  uuid.UUID     `json:"id"`
-	ShopID              uuid.UUID     `json:"shop_id"`
-	RoomID              uuid.UUID     `json:"room_id"`
-	CustomerID          uuid.NullUUID `json:"customer_id"`
-	Status              string        `json:"status"`
-	SlotRange           interface{}   `json:"slot_range"`
-	BookedStartTime     time.Time     `json:"booked_start_time"`
-	BookedEndTime       time.Time     `json:"booked_end_time"`
-	DepositAmountSatang int32         `json:"deposit_amount_satang"`
-	CreatedAt           time.Time     `json:"created_at"`
+	ID                    uuid.UUID      `json:"id"`
+	CustomerID            uuid.UUID      `json:"customer_id"`
+	StaffID               uuid.NullUUID  `json:"staff_id"`
+	RoomID                uuid.UUID      `json:"room_id"`
+	TimeSlotID            uuid.UUID      `json:"time_slot_id"`
+	ReservationDate       time.Time      `json:"reservation_date"`
+	Status                sql.NullString `json:"status"`
+	TotalPrice            int32          `json:"total_price"`
+	OriginalReservationID uuid.NullUUID  `json:"original_reservation_id"`
 }
 
 type Room struct {
-	ID         uuid.UUID `json:"id"`
-	ShopID     uuid.UUID `json:"shop_id"`
-	RoomTypeID uuid.UUID `json:"room_type_id"`
-	Name       string    `json:"name"`
-	SortOrder  int32     `json:"sort_order"`
-	IsActive   bool      `json:"is_active"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID         uuid.UUID      `json:"id"`
+	RoomTypeID uuid.UUID      `json:"room_type_id"`
+	RoomNumber string         `json:"room_number"`
+	Status     sql.NullString `json:"status"`
 }
 
 type RoomType struct {
-	ID                uuid.UUID `json:"id"`
-	ShopID            uuid.UUID `json:"shop_id"`
-	Name              string    `json:"name"`
-	Capacity          int32     `json:"capacity"`
-	TurnaroundMinutes int32     `json:"turnaround_minutes"`
-	HourlyRateSatang  int32     `json:"hourly_rate_satang"`
-	CreatedAt         time.Time `json:"created_at"`
+	ID         uuid.UUID `json:"id"`
+	Capacity   int32     `json:"capacity"`
+	HourlyRate int32     `json:"hourly_rate"`
 }
 
-type Shop struct {
+type Staff struct {
+	ID           uuid.UUID `json:"id"`
+	GoogleUserID string    `json:"google_user_id"`
+	Email        string    `json:"email"`
+	FullName     string    `json:"full_name"`
+	Role         string    `json:"role"`
+}
+
+type TimeSlot struct {
 	ID        uuid.UUID `json:"id"`
-	Slug      string    `json:"slug"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
+	StartTime string    `json:"start_time"`
+	EndTime   string    `json:"end_time"`
 }

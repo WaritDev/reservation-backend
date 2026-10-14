@@ -7,19 +7,128 @@ package model_gen
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 )
 
-const listRoomTypesByShop = `-- name: ListRoomTypesByShop :many
-SELECT rt.id, rt.shop_id, rt.name, rt.capacity, rt.turnaround_minutes, rt.hourly_rate_satang, rt.created_at
-FROM room_types rt
-WHERE rt.shop_id = current_setting('app.current_shop_id')::uuid
-ORDER BY rt.name ASC
+const createRoom = `-- name: CreateRoom :one
+INSERT INTO rooms (room_type_id, room_number, status)
+VALUES ($1, $2, $3)
+RETURNING id, room_type_id, room_number, status
 `
 
-func (q *Queries) ListRoomTypesByShop(ctx context.Context) ([]RoomType, error) {
-	rows, err := q.db.QueryContext(ctx, listRoomTypesByShop)
+type CreateRoomParams struct {
+	RoomTypeID uuid.UUID      `json:"room_type_id"`
+	RoomNumber string         `json:"room_number"`
+	Status     sql.NullString `json:"status"`
+}
+
+func (q *Queries) CreateRoom(ctx context.Context, arg CreateRoomParams) (Room, error) {
+	row := q.db.QueryRowContext(ctx, createRoom, arg.RoomTypeID, arg.RoomNumber, arg.Status)
+	var i Room
+	err := row.Scan(
+		&i.ID,
+		&i.RoomTypeID,
+		&i.RoomNumber,
+		&i.Status,
+	)
+	return i, err
+}
+
+const createRoomType = `-- name: CreateRoomType :one
+INSERT INTO room_types (capacity, hourly_rate)
+VALUES ($1, $2)
+RETURNING id, capacity, hourly_rate
+`
+
+type CreateRoomTypeParams struct {
+	Capacity   int32 `json:"capacity"`
+	HourlyRate int32 `json:"hourly_rate"`
+}
+
+func (q *Queries) CreateRoomType(ctx context.Context, arg CreateRoomTypeParams) (RoomType, error) {
+	row := q.db.QueryRowContext(ctx, createRoomType, arg.Capacity, arg.HourlyRate)
+	var i RoomType
+	err := row.Scan(&i.ID, &i.Capacity, &i.HourlyRate)
+	return i, err
+}
+
+const getFreeRoomsForSlot = `-- name: GetFreeRoomsForSlot :many
+SELECT r.id AS room_id, r.room_number, rt.capacity, rt.hourly_rate
+FROM rooms r
+JOIN room_types rt ON r.room_type_id = rt.id
+WHERE r.status = 'AVAILABLE'
+  AND r.id NOT IN (
+      SELECT res.room_id
+      FROM reservations res
+      WHERE res.reservation_date = $1::date
+        AND res.time_slot_id = $2::uuid
+        AND res.status IN ('CONFIRMED', 'CHECKED_IN')
+  )
+ORDER BY r.room_number ASC
+`
+
+type GetFreeRoomsForSlotParams struct {
+	ReservationDate time.Time `json:"reservation_date"`
+	TimeSlotID      uuid.UUID `json:"time_slot_id"`
+}
+
+type GetFreeRoomsForSlotRow struct {
+	RoomID     uuid.UUID `json:"room_id"`
+	RoomNumber string    `json:"room_number"`
+	Capacity   int32     `json:"capacity"`
+	HourlyRate int32     `json:"hourly_rate"`
+}
+
+func (q *Queries) GetFreeRoomsForSlot(ctx context.Context, arg GetFreeRoomsForSlotParams) ([]GetFreeRoomsForSlotRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFreeRoomsForSlot, arg.ReservationDate, arg.TimeSlotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetFreeRoomsForSlotRow
+	for rows.Next() {
+		var i GetFreeRoomsForSlotRow
+		if err := rows.Scan(
+			&i.RoomID,
+			&i.RoomNumber,
+			&i.Capacity,
+			&i.HourlyRate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRoomTypeByID = `-- name: GetRoomTypeByID :one
+SELECT id, capacity, hourly_rate FROM room_types
+WHERE id = $1
+`
+
+func (q *Queries) GetRoomTypeByID(ctx context.Context, id uuid.UUID) (RoomType, error) {
+	row := q.db.QueryRowContext(ctx, getRoomTypeByID, id)
+	var i RoomType
+	err := row.Scan(&i.ID, &i.Capacity, &i.HourlyRate)
+	return i, err
+}
+
+const listRoomTypes = `-- name: ListRoomTypes :many
+SELECT id, capacity, hourly_rate FROM room_types
+ORDER BY capacity ASC
+`
+
+func (q *Queries) ListRoomTypes(ctx context.Context) ([]RoomType, error) {
+	rows, err := q.db.QueryContext(ctx, listRoomTypes)
 	if err != nil {
 		return nil, err
 	}
@@ -27,14 +136,39 @@ func (q *Queries) ListRoomTypesByShop(ctx context.Context) ([]RoomType, error) {
 	var items []RoomType
 	for rows.Next() {
 		var i RoomType
+		if err := rows.Scan(&i.ID, &i.Capacity, &i.HourlyRate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRooms = `-- name: ListRooms :many
+SELECT id, room_type_id, room_number, status FROM rooms
+ORDER BY room_number ASC
+`
+
+func (q *Queries) ListRooms(ctx context.Context) ([]Room, error) {
+	rows, err := q.db.QueryContext(ctx, listRooms)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Room
+	for rows.Next() {
+		var i Room
 		if err := rows.Scan(
 			&i.ID,
-			&i.ShopID,
-			&i.Name,
-			&i.Capacity,
-			&i.TurnaroundMinutes,
-			&i.HourlyRateSatang,
-			&i.CreatedAt,
+			&i.RoomTypeID,
+			&i.RoomNumber,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}
@@ -50,12 +184,10 @@ func (q *Queries) ListRoomTypesByShop(ctx context.Context) ([]RoomType, error) {
 }
 
 const listRoomsByRoomType = `-- name: ListRoomsByRoomType :many
-SELECT r.id, r.shop_id, r.room_type_id, r.name, r.sort_order, r.is_active, r.created_at
-FROM rooms r
-WHERE r.shop_id = current_setting('app.current_shop_id')::uuid
-  AND r.room_type_id = $1
-  AND r.is_active = TRUE
-ORDER BY r.sort_order ASC
+SELECT id, room_type_id, room_number, status FROM rooms
+WHERE room_type_id = $1
+  AND status = 'AVAILABLE'
+ORDER BY room_number ASC
 `
 
 func (q *Queries) ListRoomsByRoomType(ctx context.Context, roomTypeID uuid.UUID) ([]Room, error) {
@@ -69,12 +201,9 @@ func (q *Queries) ListRoomsByRoomType(ctx context.Context, roomTypeID uuid.UUID)
 		var i Room
 		if err := rows.Scan(
 			&i.ID,
-			&i.ShopID,
 			&i.RoomTypeID,
-			&i.Name,
-			&i.SortOrder,
-			&i.IsActive,
-			&i.CreatedAt,
+			&i.RoomNumber,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}

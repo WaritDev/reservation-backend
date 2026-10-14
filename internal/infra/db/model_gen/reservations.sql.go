@@ -7,98 +7,92 @@ package model_gen
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-const allocateRoom = `-- name: AllocateRoom :one
-SELECT r.id 
-FROM rooms r
-JOIN room_types rt ON r.room_type_id = rt.id
-WHERE r.shop_id = current_setting('app.current_shop_id')::uuid
-  AND r.room_type_id = $1
-  AND r.is_active = TRUE
-  AND NOT EXISTS (
-    SELECT 1 FROM reservations res
-    WHERE res.room_id = r.id
-      AND res.slot_range && tsrange($2::timestamptz, $3::timestamptz + (rt.turnaround_minutes || ' minutes')::interval, '[)')
-      AND res.status IN ('locked', 'confirmed', 'in_session')
-  )
-ORDER BY r.sort_order ASC
-FOR UPDATE OF r SKIP LOCKED
-LIMIT 1
+const cancelReservation = `-- name: CancelReservation :one
+UPDATE reservations
+SET status = 'CANCELLED'
+WHERE id = $1
+RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id
 `
 
-type AllocateRoomParams struct {
-	RoomTypeID uuid.UUID `json:"room_type_id"`
-	StartTime  time.Time `json:"start_time"`
-	EndTime    time.Time `json:"end_time"`
-}
-
-func (q *Queries) AllocateRoom(ctx context.Context, arg AllocateRoomParams) (uuid.UUID, error) {
-	row := q.db.QueryRowContext(ctx, allocateRoom, arg.RoomTypeID, arg.StartTime, arg.EndTime)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+func (q *Queries) CancelReservation(ctx context.Context, id uuid.UUID) (Reservation, error) {
+	row := q.db.QueryRowContext(ctx, cancelReservation, id)
+	var i Reservation
+	err := row.Scan(
+		&i.ID,
+		&i.CustomerID,
+		&i.StaffID,
+		&i.RoomID,
+		&i.TimeSlotID,
+		&i.ReservationDate,
+		&i.Status,
+		&i.TotalPrice,
+		&i.OriginalReservationID,
+	)
+	return i, err
 }
 
 const createReservation = `-- name: CreateReservation :one
 INSERT INTO reservations (
-    shop_id,
-    room_id,
-    customer_id,
-    status,
-    slot_range,
-    booked_start_time,
-    booked_end_time,
-    deposit_amount_satang
-) VALUES (
+    customer_id, 
+    staff_id, 
+    room_id, 
+    time_slot_id, 
+    reservation_date, 
+    status, 
+    total_price,
+    original_reservation_id
+)
+VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, shop_id, room_id, customer_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang, created_at
+RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id
 `
 
 type CreateReservationParams struct {
-	ShopID              uuid.UUID     `json:"shop_id"`
-	RoomID              uuid.UUID     `json:"room_id"`
-	CustomerID          uuid.NullUUID `json:"customer_id"`
-	Status              string        `json:"status"`
-	SlotRange           interface{}   `json:"slot_range"`
-	BookedStartTime     time.Time     `json:"booked_start_time"`
-	BookedEndTime       time.Time     `json:"booked_end_time"`
-	DepositAmountSatang int32         `json:"deposit_amount_satang"`
+	CustomerID            uuid.UUID      `json:"customer_id"`
+	StaffID               uuid.NullUUID  `json:"staff_id"`
+	RoomID                uuid.UUID      `json:"room_id"`
+	TimeSlotID            uuid.UUID      `json:"time_slot_id"`
+	ReservationDate       time.Time      `json:"reservation_date"`
+	Status                sql.NullString `json:"status"`
+	TotalPrice            int32          `json:"total_price"`
+	OriginalReservationID uuid.NullUUID  `json:"original_reservation_id"`
 }
 
 func (q *Queries) CreateReservation(ctx context.Context, arg CreateReservationParams) (Reservation, error) {
 	row := q.db.QueryRowContext(ctx, createReservation,
-		arg.ShopID,
-		arg.RoomID,
 		arg.CustomerID,
+		arg.StaffID,
+		arg.RoomID,
+		arg.TimeSlotID,
+		arg.ReservationDate,
 		arg.Status,
-		arg.SlotRange,
-		arg.BookedStartTime,
-		arg.BookedEndTime,
-		arg.DepositAmountSatang,
+		arg.TotalPrice,
+		arg.OriginalReservationID,
 	)
 	var i Reservation
 	err := row.Scan(
 		&i.ID,
-		&i.ShopID,
-		&i.RoomID,
 		&i.CustomerID,
+		&i.StaffID,
+		&i.RoomID,
+		&i.TimeSlotID,
+		&i.ReservationDate,
 		&i.Status,
-		&i.SlotRange,
-		&i.BookedStartTime,
-		&i.BookedEndTime,
-		&i.DepositAmountSatang,
-		&i.CreatedAt,
+		&i.TotalPrice,
+		&i.OriginalReservationID,
 	)
 	return i, err
 }
 
 const getReservationByID = `-- name: GetReservationByID :one
-SELECT id, shop_id, room_id, customer_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang, created_at FROM reservations
+SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id FROM reservations
 WHERE id = $1
 `
 
@@ -107,26 +101,25 @@ func (q *Queries) GetReservationByID(ctx context.Context, id uuid.UUID) (Reserva
 	var i Reservation
 	err := row.Scan(
 		&i.ID,
-		&i.ShopID,
-		&i.RoomID,
 		&i.CustomerID,
+		&i.StaffID,
+		&i.RoomID,
+		&i.TimeSlotID,
+		&i.ReservationDate,
 		&i.Status,
-		&i.SlotRange,
-		&i.BookedStartTime,
-		&i.BookedEndTime,
-		&i.DepositAmountSatang,
-		&i.CreatedAt,
+		&i.TotalPrice,
+		&i.OriginalReservationID,
 	)
 	return i, err
 }
 
-const listReservationsByShop = `-- name: ListReservationsByShop :many
-SELECT id, shop_id, room_id, customer_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang, created_at FROM reservations
-ORDER BY booked_start_time DESC
+const listReservations = `-- name: ListReservations :many
+SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id FROM reservations
+ORDER BY reservation_date DESC
 `
 
-func (q *Queries) ListReservationsByShop(ctx context.Context) ([]Reservation, error) {
-	rows, err := q.db.QueryContext(ctx, listReservationsByShop)
+func (q *Queries) ListReservations(ctx context.Context) ([]Reservation, error) {
+	rows, err := q.db.QueryContext(ctx, listReservations)
 	if err != nil {
 		return nil, err
 	}
@@ -136,15 +129,53 @@ func (q *Queries) ListReservationsByShop(ctx context.Context) ([]Reservation, er
 		var i Reservation
 		if err := rows.Scan(
 			&i.ID,
-			&i.ShopID,
-			&i.RoomID,
 			&i.CustomerID,
+			&i.StaffID,
+			&i.RoomID,
+			&i.TimeSlotID,
+			&i.ReservationDate,
 			&i.Status,
-			&i.SlotRange,
-			&i.BookedStartTime,
-			&i.BookedEndTime,
-			&i.DepositAmountSatang,
-			&i.CreatedAt,
+			&i.TotalPrice,
+			&i.OriginalReservationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReservationsByDate = `-- name: ListReservationsByDate :many
+SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id FROM reservations
+WHERE reservation_date = $1
+ORDER BY id ASC
+`
+
+func (q *Queries) ListReservationsByDate(ctx context.Context, reservationDate time.Time) ([]Reservation, error) {
+	rows, err := q.db.QueryContext(ctx, listReservationsByDate, reservationDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Reservation
+	for rows.Next() {
+		var i Reservation
+		if err := rows.Scan(
+			&i.ID,
+			&i.CustomerID,
+			&i.StaffID,
+			&i.RoomID,
+			&i.TimeSlotID,
+			&i.ReservationDate,
+			&i.Status,
+			&i.TotalPrice,
+			&i.OriginalReservationID,
 		); err != nil {
 			return nil, err
 		}
@@ -163,12 +194,12 @@ const updateReservationStatus = `-- name: UpdateReservationStatus :one
 UPDATE reservations
 SET status = $2
 WHERE id = $1
-RETURNING id, shop_id, room_id, customer_id, status, slot_range, booked_start_time, booked_end_time, deposit_amount_satang, created_at
+RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id
 `
 
 type UpdateReservationStatusParams struct {
-	ID     uuid.UUID `json:"id"`
-	Status string    `json:"status"`
+	ID     uuid.UUID      `json:"id"`
+	Status sql.NullString `json:"status"`
 }
 
 func (q *Queries) UpdateReservationStatus(ctx context.Context, arg UpdateReservationStatusParams) (Reservation, error) {
@@ -176,15 +207,14 @@ func (q *Queries) UpdateReservationStatus(ctx context.Context, arg UpdateReserva
 	var i Reservation
 	err := row.Scan(
 		&i.ID,
-		&i.ShopID,
-		&i.RoomID,
 		&i.CustomerID,
+		&i.StaffID,
+		&i.RoomID,
+		&i.TimeSlotID,
+		&i.ReservationDate,
 		&i.Status,
-		&i.SlotRange,
-		&i.BookedStartTime,
-		&i.BookedEndTime,
-		&i.DepositAmountSatang,
-		&i.CreatedAt,
+		&i.TotalPrice,
+		&i.OriginalReservationID,
 	)
 	return i, err
 }

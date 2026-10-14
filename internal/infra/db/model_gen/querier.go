@@ -6,18 +6,43 @@ package model_gen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 type Querier interface {
-	AllocateRoom(ctx context.Context, arg AllocateRoomParams) (uuid.UUID, error)
+	CancelReservation(ctx context.Context, id uuid.UUID) (Reservation, error)
+	CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) (AuditLog, error)
+	CreateCustomer(ctx context.Context, arg CreateCustomerParams) (Customer, error)
 	CreateReservation(ctx context.Context, arg CreateReservationParams) (Reservation, error)
+	CreateRoom(ctx context.Context, arg CreateRoomParams) (Room, error)
+	CreateRoomType(ctx context.Context, arg CreateRoomTypeParams) (RoomType, error)
+	CreateStaff(ctx context.Context, arg CreateStaffParams) (Staff, error)
+	GetCustomerByID(ctx context.Context, id uuid.UUID) (Customer, error)
+	GetCustomerByLineUserID(ctx context.Context, lineUserID string) (Customer, error)
+	GetFreeRoomsForSlot(ctx context.Context, arg GetFreeRoomsForSlotParams) ([]GetFreeRoomsForSlotRow, error)
+	GetOperatingHoursByDate(ctx context.Context, targetDate time.Time) (GetOperatingHoursByDateRow, error)
 	GetReservationByID(ctx context.Context, id uuid.UUID) (Reservation, error)
+	GetRoomTypeByID(ctx context.Context, id uuid.UUID) (RoomType, error)
+	GetStaffByEmail(ctx context.Context, email string) (Staff, error)
+	GetStaffByGoogleUserID(ctx context.Context, googleUserID string) (Staff, error)
+	GetStaffByID(ctx context.Context, id uuid.UUID) (Staff, error)
 	HealthCheck(ctx context.Context) (int32, error)
-	ListReservationsByShop(ctx context.Context) ([]Reservation, error)
-	ListRoomTypesByShop(ctx context.Context) ([]RoomType, error)
+	InsertOperatingHour(ctx context.Context, arg InsertOperatingHourParams) (OperatingHour, error)
+	InsertTimeSlot(ctx context.Context, arg InsertTimeSlotParams) (TimeSlot, error)
+	ListAllTimeSlots(ctx context.Context) ([]TimeSlot, error)
+	ListAuditLogs(ctx context.Context) ([]AuditLog, error)
+	ListAuditLogsByTarget(ctx context.Context, arg ListAuditLogsByTargetParams) ([]AuditLog, error)
+	ListAvailableTimeSlotsByDate(ctx context.Context, targetDate time.Time) ([]TimeSlot, error)
+	ListCustomers(ctx context.Context) ([]Customer, error)
+	ListOperatingHours(ctx context.Context) ([]OperatingHour, error)
+	ListReservations(ctx context.Context) ([]Reservation, error)
+	ListReservationsByDate(ctx context.Context, reservationDate time.Time) ([]Reservation, error)
+	ListRoomTypes(ctx context.Context) ([]RoomType, error)
+	ListRooms(ctx context.Context) ([]Room, error)
 	ListRoomsByRoomType(ctx context.Context, roomTypeID uuid.UUID) ([]Room, error)
+	ListStaff(ctx context.Context) ([]Staff, error)
 	UpdateReservationStatus(ctx context.Context, arg UpdateReservationStatusParams) (Reservation, error)
 }
 
