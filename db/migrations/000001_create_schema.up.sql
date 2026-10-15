@@ -59,19 +59,57 @@ CREATE TABLE reservations (
     reservation_date DATE NOT NULL,
     status VARCHAR(20) DEFAULT 'CONFIRMED' CHECK (status IN ('PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED')),
     total_price INT NOT NULL,
-    original_reservation_id UUID REFERENCES reservations(id) ON DELETE SET NULL -- Tracks re-booking history
+    original_reservation_id UUID REFERENCES reservations(id) ON DELETE SET NULL, -- Tracks re-booking history
+    delete_after DATE NOT NULL
 );
 
--- 8. Audit Logs Table
+-- Automatic PDPA retention trigger: booking date + 5 years
+CREATE OR REPLACE FUNCTION set_reservation_retention()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.delete_after IS NULL THEN
+        NEW.delete_after := NEW.reservation_date + INTERVAL '5 years';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_set_reservation_retention ON reservations;
+CREATE TRIGGER trg_set_reservation_retention
+BEFORE INSERT ON reservations
+FOR EACH ROW
+EXECUTE FUNCTION set_reservation_retention();
+
+-- 8. Audit Logs Table (Append-Only)
 CREATE TABLE audit_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID, -- References customer_id or staff_id
     user_type VARCHAR(20) CHECK (user_type IN ('CUSTOMER', 'STAFF')),
     action VARCHAR(100) NOT NULL,
-    target_entity VARCHAR(50) NOT NULL,
-    target_id UUID NOT NULL
+    target_entity VARCHAR(50) DEFAULT '' NOT NULL,
+    target_id UUID DEFAULT uuid_generate_v4() NOT NULL,
+
+    -- Immutable audit log engine fields (Issue 3)
+    shop_id UUID,
+    record VARCHAR(100),
+    record_id UUID,
+    actor TEXT,
+    before JSONB,
+    after JSONB,
+    source VARCHAR(255),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- Performance Indexes
 CREATE INDEX idx_reservations_lookup ON reservations (reservation_date, room_id, status);
 CREATE INDEX idx_operating_hours_day ON operating_hours (day_of_week);
+CREATE INDEX idx_reservations_delete_after ON reservations (delete_after);
+
+-- Data Dictionary personal data inventory markers (RR_DSG_5_Data_Dictionary §4)
+COMMENT ON COLUMN customers.full_name IS 'personal_data: full name';
+COMMENT ON COLUMN customers.phone IS 'personal_data: phone number';
+COMMENT ON COLUMN customers.line_user_id IS 'personal_data: line provider subject';
+COMMENT ON COLUMN staff.full_name IS 'personal_data: staff full name';
+COMMENT ON COLUMN staff.email IS 'personal_data: staff email';
+COMMENT ON COLUMN staff.google_user_id IS 'personal_data: google provider subject';
+COMMENT ON COLUMN reservations.delete_after IS 'retention: booking date plus five years';

@@ -7,10 +7,19 @@ INSERT INTO reservations (
     reservation_date, 
     status, 
     total_price,
-    original_reservation_id
+    original_reservation_id,
+    delete_after
 )
 VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    sqlc.arg(customer_id),
+    sqlc.arg(staff_id),
+    sqlc.arg(room_id),
+    sqlc.arg(time_slot_id),
+    sqlc.arg(reservation_date),
+    sqlc.arg(status),
+    sqlc.arg(total_price),
+    sqlc.arg(original_reservation_id),
+    COALESCE(sqlc.narg(delete_after)::date, sqlc.arg(reservation_date)::date + INTERVAL '5 years')
 )
 RETURNING *;
 

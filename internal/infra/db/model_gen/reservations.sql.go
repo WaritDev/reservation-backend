@@ -17,7 +17,7 @@ const cancelReservation = `-- name: CancelReservation :one
 UPDATE reservations
 SET status = 'CANCELLED'
 WHERE id = $1
-RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id
+RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id, delete_after
 `
 
 func (q *Queries) CancelReservation(ctx context.Context, id uuid.UUID) (Reservation, error) {
@@ -33,6 +33,7 @@ func (q *Queries) CancelReservation(ctx context.Context, id uuid.UUID) (Reservat
 		&i.Status,
 		&i.TotalPrice,
 		&i.OriginalReservationID,
+		&i.DeleteAfter,
 	)
 	return i, err
 }
@@ -46,12 +47,21 @@ INSERT INTO reservations (
     reservation_date, 
     status, 
     total_price,
-    original_reservation_id
+    original_reservation_id,
+    delete_after
 )
 VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    COALESCE($9::date, $5::date + INTERVAL '5 years')
 )
-RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id
+RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id, delete_after
 `
 
 type CreateReservationParams struct {
@@ -63,6 +73,7 @@ type CreateReservationParams struct {
 	Status                sql.NullString `json:"status"`
 	TotalPrice            int32          `json:"total_price"`
 	OriginalReservationID uuid.NullUUID  `json:"original_reservation_id"`
+	DeleteAfter           sql.NullTime   `json:"delete_after"`
 }
 
 func (q *Queries) CreateReservation(ctx context.Context, arg CreateReservationParams) (Reservation, error) {
@@ -75,6 +86,7 @@ func (q *Queries) CreateReservation(ctx context.Context, arg CreateReservationPa
 		arg.Status,
 		arg.TotalPrice,
 		arg.OriginalReservationID,
+		arg.DeleteAfter,
 	)
 	var i Reservation
 	err := row.Scan(
@@ -87,12 +99,13 @@ func (q *Queries) CreateReservation(ctx context.Context, arg CreateReservationPa
 		&i.Status,
 		&i.TotalPrice,
 		&i.OriginalReservationID,
+		&i.DeleteAfter,
 	)
 	return i, err
 }
 
 const getReservationByID = `-- name: GetReservationByID :one
-SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id FROM reservations
+SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id, delete_after FROM reservations
 WHERE id = $1
 `
 
@@ -109,12 +122,13 @@ func (q *Queries) GetReservationByID(ctx context.Context, id uuid.UUID) (Reserva
 		&i.Status,
 		&i.TotalPrice,
 		&i.OriginalReservationID,
+		&i.DeleteAfter,
 	)
 	return i, err
 }
 
 const listReservations = `-- name: ListReservations :many
-SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id FROM reservations
+SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id, delete_after FROM reservations
 ORDER BY reservation_date DESC
 `
 
@@ -137,6 +151,7 @@ func (q *Queries) ListReservations(ctx context.Context) ([]Reservation, error) {
 			&i.Status,
 			&i.TotalPrice,
 			&i.OriginalReservationID,
+			&i.DeleteAfter,
 		); err != nil {
 			return nil, err
 		}
@@ -152,7 +167,7 @@ func (q *Queries) ListReservations(ctx context.Context) ([]Reservation, error) {
 }
 
 const listReservationsByDate = `-- name: ListReservationsByDate :many
-SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id FROM reservations
+SELECT id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id, delete_after FROM reservations
 WHERE reservation_date = $1
 ORDER BY id ASC
 `
@@ -176,6 +191,7 @@ func (q *Queries) ListReservationsByDate(ctx context.Context, reservationDate ti
 			&i.Status,
 			&i.TotalPrice,
 			&i.OriginalReservationID,
+			&i.DeleteAfter,
 		); err != nil {
 			return nil, err
 		}
@@ -194,7 +210,7 @@ const updateReservationStatus = `-- name: UpdateReservationStatus :one
 UPDATE reservations
 SET status = $2
 WHERE id = $1
-RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id
+RETURNING id, customer_id, staff_id, room_id, time_slot_id, reservation_date, status, total_price, original_reservation_id, delete_after
 `
 
 type UpdateReservationStatusParams struct {
@@ -215,6 +231,7 @@ func (q *Queries) UpdateReservationStatus(ctx context.Context, arg UpdateReserva
 		&i.Status,
 		&i.TotalPrice,
 		&i.OriginalReservationID,
+		&i.DeleteAfter,
 	)
 	return i, err
 }

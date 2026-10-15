@@ -9,22 +9,34 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/sqlc-dev/pqtype"
 )
 
 type AuditLog struct {
-	ID           uuid.UUID      `json:"id"`
-	UserID       uuid.NullUUID  `json:"user_id"`
-	UserType     sql.NullString `json:"user_type"`
-	Action       string         `json:"action"`
-	TargetEntity string         `json:"target_entity"`
-	TargetID     uuid.UUID      `json:"target_id"`
+	ID           uuid.UUID             `json:"id"`
+	UserID       uuid.NullUUID         `json:"user_id"`
+	UserType     sql.NullString        `json:"user_type"`
+	Action       string                `json:"action"`
+	TargetEntity string                `json:"target_entity"`
+	TargetID     uuid.UUID             `json:"target_id"`
+	ShopID       uuid.NullUUID         `json:"shop_id"`
+	Record       sql.NullString        `json:"record"`
+	RecordID     uuid.NullUUID         `json:"record_id"`
+	Actor        sql.NullString        `json:"actor"`
+	Before       pqtype.NullRawMessage `json:"before"`
+	After        pqtype.NullRawMessage `json:"after"`
+	Source       sql.NullString        `json:"source"`
+	CreatedAt    time.Time             `json:"created_at"`
 }
 
 type Customer struct {
-	ID         uuid.UUID      `json:"id"`
-	LineUserID string         `json:"line_user_id"`
-	FullName   string         `json:"full_name"`
-	Phone      sql.NullString `json:"phone"`
+	ID uuid.UUID `json:"id"`
+	// personal_data: line provider subject
+	LineUserID string `json:"line_user_id"`
+	// personal_data: full name
+	FullName string `json:"full_name"`
+	// personal_data: phone number
+	Phone sql.NullString `json:"phone"`
 }
 
 type OperatingHour struct {
@@ -45,6 +57,8 @@ type Reservation struct {
 	Status                sql.NullString `json:"status"`
 	TotalPrice            int32          `json:"total_price"`
 	OriginalReservationID uuid.NullUUID  `json:"original_reservation_id"`
+	// retention: booking date plus five years
+	DeleteAfter time.Time `json:"delete_after"`
 }
 
 type Room struct {
@@ -61,11 +75,14 @@ type RoomType struct {
 }
 
 type Staff struct {
-	ID           uuid.UUID `json:"id"`
-	GoogleUserID string    `json:"google_user_id"`
-	Email        string    `json:"email"`
-	FullName     string    `json:"full_name"`
-	Role         string    `json:"role"`
+	ID uuid.UUID `json:"id"`
+	// personal_data: google provider subject
+	GoogleUserID string `json:"google_user_id"`
+	// personal_data: staff email
+	Email string `json:"email"`
+	// personal_data: staff full name
+	FullName string `json:"full_name"`
+	Role     string `json:"role"`
 }
 
 type TimeSlot struct {

@@ -108,6 +108,11 @@ func (r *reservationRepository) CreateReservation(ctx context.Context, res *enti
 		statusStr = string(entity.StatusConfirmed)
 	}
 
+	var delAfter sql.NullTime
+	if !res.DeleteAfter.IsZero() {
+		delAfter = sql.NullTime{Time: res.DeleteAfter, Valid: true}
+	}
+
 	row, err := r.queries.CreateReservation(ctx, model_gen.CreateReservationParams{
 		CustomerID:            custUUID,
 		StaffID:               staffUUID,
@@ -117,12 +122,14 @@ func (r *reservationRepository) CreateReservation(ctx context.Context, res *enti
 		Status:                sql.NullString{String: statusStr, Valid: true},
 		TotalPrice:            int32(res.TotalPrice),
 		OriginalReservationID: origResUUID,
+		DeleteAfter:           delAfter,
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	res.ID = row.ID.String()
+	res.DeleteAfter = row.DeleteAfter
 	return res, nil
 }
 
@@ -254,6 +261,11 @@ func (r *reservationRepository) CancelAndRebook(ctx context.Context, originalRes
 		statusStr = string(entity.StatusConfirmed)
 	}
 
+	var delAfter sql.NullTime
+	if !newRes.DeleteAfter.IsZero() {
+		delAfter = sql.NullTime{Time: newRes.DeleteAfter, Valid: true}
+	}
+
 	row, err := q.CreateReservation(ctx, model_gen.CreateReservationParams{
 		CustomerID:            custUUID,
 		StaffID:               staffUUID,
@@ -263,6 +275,7 @@ func (r *reservationRepository) CancelAndRebook(ctx context.Context, originalRes
 		Status:                sql.NullString{String: statusStr, Valid: true},
 		TotalPrice:            int32(newRes.TotalPrice),
 		OriginalReservationID: uuid.NullUUID{UUID: origUUID, Valid: true},
+		DeleteAfter:           delAfter,
 	})
 	if err != nil {
 		return nil, err
@@ -273,6 +286,7 @@ func (r *reservationRepository) CancelAndRebook(ctx context.Context, originalRes
 	}
 
 	newRes.ID = row.ID.String()
+	newRes.DeleteAfter = row.DeleteAfter
 	newRes.OriginalReservationID = &originalReservationID
 	return newRes, nil
 }
@@ -305,5 +319,6 @@ func toEntityReservation(row model_gen.Reservation) *entity.Reservation {
 		Status:                status,
 		TotalPrice:            int(row.TotalPrice),
 		OriginalReservationID: origResID,
+		DeleteAfter:           row.DeleteAfter,
 	}
 }

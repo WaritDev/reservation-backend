@@ -15,7 +15,7 @@ import (
 const createAuditLog = `-- name: CreateAuditLog :one
 INSERT INTO audit_logs (user_id, user_type, action, target_entity, target_id)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, user_id, user_type, action, target_entity, target_id
+RETURNING id, user_id, user_type, action, target_entity, target_id, shop_id, record, record_id, actor, before, after, source, created_at
 `
 
 type CreateAuditLogParams struct {
@@ -42,12 +42,20 @@ func (q *Queries) CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) 
 		&i.Action,
 		&i.TargetEntity,
 		&i.TargetID,
+		&i.ShopID,
+		&i.Record,
+		&i.RecordID,
+		&i.Actor,
+		&i.Before,
+		&i.After,
+		&i.Source,
+		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const listAuditLogs = `-- name: ListAuditLogs :many
-SELECT id, user_id, user_type, action, target_entity, target_id FROM audit_logs
+SELECT id, user_id, user_type, action, target_entity, target_id, shop_id, record, record_id, actor, before, after, source, created_at FROM audit_logs
 ORDER BY id DESC
 `
 
@@ -67,6 +75,14 @@ func (q *Queries) ListAuditLogs(ctx context.Context) ([]AuditLog, error) {
 			&i.Action,
 			&i.TargetEntity,
 			&i.TargetID,
+			&i.ShopID,
+			&i.Record,
+			&i.RecordID,
+			&i.Actor,
+			&i.Before,
+			&i.After,
+			&i.Source,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -82,7 +98,7 @@ func (q *Queries) ListAuditLogs(ctx context.Context) ([]AuditLog, error) {
 }
 
 const listAuditLogsByTarget = `-- name: ListAuditLogsByTarget :many
-SELECT id, user_id, user_type, action, target_entity, target_id FROM audit_logs
+SELECT id, user_id, user_type, action, target_entity, target_id, shop_id, record, record_id, actor, before, after, source, created_at FROM audit_logs
 WHERE target_entity = $1 AND target_id = $2
 `
 
@@ -107,6 +123,14 @@ func (q *Queries) ListAuditLogsByTarget(ctx context.Context, arg ListAuditLogsBy
 			&i.Action,
 			&i.TargetEntity,
 			&i.TargetID,
+			&i.ShopID,
+			&i.Record,
+			&i.RecordID,
+			&i.Actor,
+			&i.Before,
+			&i.After,
+			&i.Source,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

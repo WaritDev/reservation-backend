@@ -24,6 +24,7 @@ type Reservation struct {
 	Status                ReservationStatus `json:"status"`
 	TotalPrice            int               `json:"total_price"`
 	OriginalReservationID *string           `json:"original_reservation_id,omitempty"`
+	DeleteAfter           time.Time         `json:"delete_after"`
 }
 
 // Room represents physical room
