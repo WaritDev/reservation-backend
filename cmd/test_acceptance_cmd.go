@@ -315,7 +315,7 @@ var scenarioRegistry = map[string]ScenarioMeta{
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
 		Section:    "The single path",
 		ScenarioID: "AC-3.1",
-		Title:      "Search of codebase finds exactly one INSERT against audit_log, in helper",
+		Title:      "Search of codebase finds exactly one INSERT against audit_logs, in helper",
 		Order:      120,
 	},
 	"TestAC3_2_HelperRunsInCallerTransactionRollbackLeavesNoEntry": {
@@ -338,8 +338,95 @@ var scenarioRegistry = map[string]ScenarioMeta{
 		Domain:     "ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
 		Section:    "Survival",
 		ScenarioID: "AC-4.2",
-		Title:      "audit_log has no foreign key to reservations, payments or customers",
+		Title:      "audit_logs has no foreign key to reservations, payments or customers",
 		Order:      131,
+	},
+
+	// =========================================================================
+	// ISSUE 4: Platform, Secrets, Seed Data and Retention Fields - 3 Acceptance Criteria Sections
+	// =========================================================================
+
+	// [1] Seed
+	"TestAC1_1_RunningSeedCreatesInitialRoomRateHoursAndStaffAdmin": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Seed",
+		ScenarioID: "AC-1.1",
+		Title:      "Running seed creates room type with rate, room, 7 opening hours & staff admin",
+		Order:      150,
+	},
+	"TestAC1_2_EveryOpeningHoursRowHas1800To0000": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Seed",
+		ScenarioID: "AC-1.2",
+		Title:      "Every opening_hours row has opens = 18:00 and closes = 00:00",
+		Order:      151,
+	},
+	"TestAC1_3_DepositRequiredIsFalse": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Seed",
+		ScenarioID: "AC-1.3",
+		Title:      "settings.deposit_required is false (Phase 1, no money moves)",
+		Order:      152,
+	},
+	"TestAC1_4_RunningSeedSecondTimeChangesNothingAndExitsNoError": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Seed",
+		ScenarioID: "AC-1.4",
+		Title:      "TS-1: Running seed second time changes nothing and exits without error (idempotent)",
+		Order:      153,
+	},
+	"TestAC1_5_RunningSeedAgainstExistingStaffAdminDoesNotAddSecond": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Seed",
+		ScenarioID: "AC-1.5",
+		Title:      "Running seed against database where staff admin exists does not add a second",
+		Order:      154,
+	},
+
+	// [2] Secrets
+	"TestAC2_1_NoSecretValueInRepositoryImageOrLogs": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Secrets",
+		ScenarioID: "AC-2.1",
+		Title:      "No secret value appears in repository, built image, or log line",
+		Order:      160,
+	},
+	"TestAC2_2_ApplicationReadsSecretsFromEnvAndFailsLoudlyWhenMissing": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Secrets",
+		ScenarioID: "AC-2.2",
+		Title:      "TS-2: App reads secrets from environment; missing variable fails loudly at boot",
+		Order:      161,
+	},
+	"TestAC2_3_RotatingSecretRequiresRestartAndNoRebuild": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Secrets",
+		ScenarioID: "AC-2.3",
+		Title:      "Rotating a secret requires a restart and no rebuild",
+		Order:      162,
+	},
+
+	// [3] Retention and personal data
+	"TestAC3_1_ReservationWrittenTodayHasDeleteAfterSetToBookingPlusFiveYears": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Retention and personal data",
+		ScenarioID: "AC-3.1",
+		Title:      "TS-3: Reservation written today has delete_after set to booking date + 5 years",
+		Order:      170,
+	},
+	"TestAC3_2_EveryPersonalDataFieldExistsInSchema": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Retention and personal data",
+		ScenarioID: "AC-3.2",
+		Title:      "Every field listed in personal data inventory exists in schema",
+		Order:      171,
+	},
+	"TestAC3_3_NoColumnAnywhereHoldsBankAccountOrCardNumber": {
+		Domain:     "ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
+		Section:    "Retention and personal data",
+		ScenarioID: "AC-3.3",
+		Title:      "NFR-10: No column anywhere holds a bank account number or a card number",
+		Order:      172,
 	},
 
 	// =========================================================================
@@ -410,7 +497,7 @@ func runPresentationAcceptanceTests() {
 
 	fmt.Printf("%s[1/3] Compiling and running acceptance test suites...%s\n", colorCyan, colorReset)
 
-	cmd := exec.Command("go", "test", "-json", "-count=1", "./test/...")
+	cmd := exec.Command("go", "test", "-json", "-count=1", "-p", "1", "./test/...")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		fmt.Printf("%sError creating stdout pipe: %v%s\n", colorRed, err, colorReset)
@@ -486,6 +573,7 @@ func runPresentationAcceptanceTests() {
 	domainOrder := []string{
 		"ISSUE-1: THE SHELF & FRONT DESK (PHASE 1 MVP)",
 		"ISSUE-3: IMMUTABLE AUDIT LOG ENGINE",
+		"ISSUE-4: PLATFORM, SECRETS, SEED DATA AND RETENTION FIELDS",
 		"POSTGRESQL DATABASE & OPERATIONAL QUERIES",
 		"API DOCUMENTATION & TEAM COLLABORATION",
 		"OTHER VERIFICATIONS",
