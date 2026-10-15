@@ -1,4 +1,4 @@
-.PHONY: run serve dev build test test-acceptance sqlc swagger clean docker-up docker-down migrate-up migrate-down migrate-status new-migration
+.PHONY: run serve dev build test test-acceptance seed sqlc swagger clean docker-up docker-down migrate-up migrate-down migrate-status new-migration
 
 run:
 	go run main.go
@@ -17,6 +17,9 @@ test:
 
 test-acceptance:
 	go run main.go test-acceptance
+
+seed:
+	go run main.go seed
 
 sqlc:
 	sqlc generate
