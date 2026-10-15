@@ -26,6 +26,10 @@ var migrateCmd = &cobra.Command{
 			log.Fatalf("Failed to load config: %v", err)
 		}
 
+		if err := cfg.ValidateSecrets(); err != nil {
+			log.Fatalf("Runtime secrets validation failed: %v", err)
+		}
+
 		conn, err := infraDB.NewConnection(cfg)
 		if err != nil {
 			log.Fatalf("Database connection failed: %v", err)

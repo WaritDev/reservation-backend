@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/joho/godotenv"
@@ -65,7 +66,7 @@ func LoadConfig() (*Config, error) {
 			Host:        "localhost",
 			Port:        "5432",
 			User:        "postgres",
-			Password:    "postgres",
+			Password:    "",
 			DBName:      "reservation_db",
 			SSLMode:     "disable",
 			AutoMigrate: true,
@@ -181,4 +182,13 @@ func LoadConfig() (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// ValidateSecrets verifies that all runtime secrets are supplied via environment variables.
+// If any required secret is missing or empty, it returns an error naming the missing variable (ISSUE-4, NFR-09).
+func (c *Config) ValidateSecrets() error {
+	if c.Database.Password == "" {
+		return fmt.Errorf("missing required environment variable: DB_PASSWORD")
+	}
+	return nil
 }

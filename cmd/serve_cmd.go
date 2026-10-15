@@ -23,7 +23,12 @@ var serveCmd = &cobra.Command{
 			log.Fatalf("Failed to load config: %v", err)
 		}
 
-		// 2. Wire dependencies
+		// 2. Validate runtime secrets (NFR-09, ISSUE-4)
+		if err := cfg.ValidateSecrets(); err != nil {
+			log.Fatalf("Runtime secrets validation failed: %v", err)
+		}
+
+		// 3. Wire dependencies
 		deps := server.BuildDependencies(cfg, startTime)
 
 		// 3. Auto-migrate if enabled and DB is available
