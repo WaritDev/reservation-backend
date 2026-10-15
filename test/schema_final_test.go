@@ -36,9 +36,8 @@ func TestKaraokeRoomFinalSchemaAndOperations(t *testing.T) {
 
 	q := model_gen.New(db)
 
-	// Clean tables before test
+	// Clean tables before test (audit_logs is append-only and preserved)
 	_, err := db.ExecContext(ctx, `
-		DELETE FROM audit_logs;
 		DELETE FROM reservations;
 		DELETE FROM rooms;
 		DELETE FROM room_types;

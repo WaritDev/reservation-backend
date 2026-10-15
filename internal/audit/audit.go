@@ -80,8 +80,8 @@ type Entry struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Exactly one INSERT statement against audit_log across the entire codebase (FR-38, FR-39, ISSUE-3).
-const insertAuditLogQuery = `INSERT INTO audit_log (
+// Exactly one INSERT statement against audit_logs across the entire codebase (FR-38, FR-39, ISSUE-3).
+const insertAuditLogQuery = `INSERT INTO audit_logs (
     shop_id,
     record,
     record_id,
@@ -89,8 +89,10 @@ const insertAuditLogQuery = `INSERT INTO audit_log (
     action,
     before,
     after,
-    source
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    source,
+    target_entity,
+    target_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $2, $3::uuid)
 RETURNING id, created_at;`
 
 // Append is the single write helper through which every audit log entry is persisted.
@@ -184,7 +186,7 @@ func Log(ctx context.Context, execer SQLExecer, params Params) (*Entry, error) {
 // QueryByRecordID returns all audit log entries for a given record_id ordered by created_at ASC
 func QueryByRecordID(ctx context.Context, execer SQLExecer, recordID string) ([]Entry, error) {
 	query := `SELECT id, shop_id, record, record_id, actor, action, before, after, source, created_at
-              FROM audit_log
+              FROM audit_logs
               WHERE record_id = $1
               ORDER BY created_at ASC;`
 

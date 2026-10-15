@@ -25,21 +25,8 @@ func getTestDB(t *testing.T) *sql.DB {
 		t.Skipf("Skipping database test: PostgreSQL unavailable (%v)", err)
 	}
 
-	// Ensure immutable audit_log table and append-only constraints for Issue 3 tests
+	// Ensure append-only constraints for Issue 3 tests on audit_logs table
 	initQuery := `
-		CREATE TABLE IF NOT EXISTS audit_log (
-			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-			shop_id UUID,
-			record VARCHAR(100) NOT NULL,
-			record_id UUID NOT NULL,
-			actor TEXT NOT NULL,
-			action VARCHAR(50) NOT NULL,
-			before JSONB,
-			after JSONB,
-			source VARCHAR(255),
-			created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-		);
-
 		DO $$
 		BEGIN
 			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
@@ -50,30 +37,30 @@ func getTestDB(t *testing.T) *sql.DB {
 
 		GRANT USAGE ON SCHEMA public TO app_user;
 		GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
-		REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM app_user;
+		REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM app_user;
 
 		CREATE OR REPLACE FUNCTION enforce_audit_log_append_only()
 		RETURNS TRIGGER AS $$
 		BEGIN
-			RAISE EXCEPTION 'permission denied for table audit_log: audit_log is append-only'
+			RAISE EXCEPTION 'permission denied for table audit_logs: audit_logs is append-only'
 				USING ERRCODE = 'insufficient_privilege';
 		END;
 		$$ LANGUAGE plpgsql;
 
-		DROP TRIGGER IF EXISTS audit_log_prevent_update_delete ON audit_log;
+		DROP TRIGGER IF EXISTS audit_log_prevent_update_delete ON audit_logs;
 		CREATE TRIGGER audit_log_prevent_update_delete
-		BEFORE UPDATE OR DELETE ON audit_log
+		BEFORE UPDATE OR DELETE ON audit_logs
 		FOR EACH ROW
 		EXECUTE FUNCTION enforce_audit_log_append_only();
 
-		DROP TRIGGER IF EXISTS audit_log_prevent_truncate ON audit_log;
+		DROP TRIGGER IF EXISTS audit_log_prevent_truncate ON audit_logs;
 		CREATE TRIGGER audit_log_prevent_truncate
-		BEFORE TRUNCATE ON audit_log
+		BEFORE TRUNCATE ON audit_logs
 		FOR EACH STATEMENT
 		EXECUTE FUNCTION enforce_audit_log_append_only();
 	`
 	_, err = conn.Exec(initQuery)
-	require.NoError(t, err, "Ensuring audit_log table must succeed")
+	require.NoError(t, err, "Ensuring audit_logs append-only rules must succeed")
 
 	return conn
 }
